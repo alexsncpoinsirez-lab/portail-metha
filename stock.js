@@ -1300,7 +1300,7 @@
               : 'Une seule quantité commune', function () { ouvrirSeparation(p); }) : [],
             p.partage ? ligne('🔗 Stock commun', (p.communAvec || []).length ? 'avec ' + p.communAvec.join(' et ') + ' — même quantité, même seuil' : 'présente plusieurs fois sur ce site') : [],
             p.ancienneReference ? ligne('Ancienne réf.', p.ancienneReference) : [],
-            p.cotes ? ligne('Côtes', p.cotes) : [], ligne('🔁 Réf. de remplacement', refsRemplacement(p).join(' · '), function () { editerTexte(p, 'Réf. de remplacement', 'substitution', 'stock.substitution', false); }), p.reperes ? ligne('Repères', p.reperes) : []
+            p.cotes ? ligne('Côtes', p.cotes) : [], ligne('🔁 Réf. de remplacement', refsRemplacement(p).join(' · '), function () { editerRemplacements(p); }), p.reperes ? ligne('Repères', p.reperes) : []
           ).forEach(function (n) { dl.appendChild(n); });
           corps.appendChild(dl);
           var liens = liensPhotos(p.photo);
@@ -1395,6 +1395,42 @@
           PM.toast((sens < 0 ? 'Retiré : ' : 'Ajouté : ') + q + ' × ' + (p.designation || p.reference));
         }
         inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); valider(); } });
+      }
+      /* Références de remplacement : une ligne par référence (+ Ajouter / ✕), enregistrées « ; » dans la colonne Substitution */
+      function editerRemplacements(p) {
+        var liste = refsRemplacement(p).slice(), avant = liste.join('; ');
+        var zone = el('div', { class: 'st-remp-liste' });
+        var inp = el('input', { type: 'text', placeholder: 'Nouvelle référence', autocomplete: 'off', autocapitalize: 'characters' });
+        var msg = el('p', { class: 'bg-erreur', hidden: 'hidden' });
+        function dessiner() {
+          zone.innerHTML = '';
+          if (!liste.length) zone.appendChild(el('p', { class: 'petit' }, ['Aucune référence de remplacement pour l’instant.']));
+          liste.forEach(function (r, i) {
+            zone.appendChild(el('div', { class: 'st-remp-ligne' }, [el('span', { class: 'st-remp-ref' }, ['🔁 ' + r]),
+              el('button', { class: 'pp-icone pp-danger', type: 'button', title: 'Retirer ' + r, onclick: function () { liste.splice(i, 1); dessiner(); } }, ['✕'])]));
+          });
+        }
+        function ajouter() {
+          var brut = inp.value.trim();
+          if (!brut) { inp.focus(); return false; }
+          var nouv = refsRemplacement({ reference: p.reference, substitution: brut });
+          if (!nouv.length) { msg.textContent = brut === String(p.reference || '').trim() ? 'C’est déjà la référence principale.' : 'Référence vide.'; msg.hidden = false; return false; }
+          nouv.forEach(function (r) { if (!liste.some(function (x) { return refNorm(x) === refNorm(r); })) liste.push(r); });
+          inp.value = ''; msg.hidden = true; dessiner(); inp.focus(); return true;
+        }
+        inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ajouter(); } });
+        var fermer = modale('Références de remplacement', (p.designation || '') + (p.reference ? ' — réf. principale ' + p.reference : '') + ' : autres références de la MÊME pièce (même stock).', [
+          zone,
+          el('div', { class: 'st-remp-ajout' }, [inp, el('button', { class: 'btn-second', type: 'button', onclick: ajouter }, ['+ Ajouter'])]), msg,
+          el('button', { class: 'btn-principal', type: 'button', onclick: function () {
+            if (inp.value.trim() && !ajouter()) return; // référence tapée sans appuyer sur « Ajouter » : prise quand même
+            var v = liste.join('; ');
+            if (v === avant) { fermer(); return; }
+            fermer(); saisir(Object.assign({ type: 'stock.substitution', nouvelle: v }, refPiece(p)));
+            PM.toast(liste.length ? liste.length + ' réf. de remplacement enregistrée' + (liste.length > 1 ? 's' : '') : 'Réf. de remplacement retirées');
+          } }, ['Enregistrer'])]);
+        dessiner();
+        setTimeout(function () { inp.focus(); }, 30);
       }
       function editerTexte(p, lib, champ, type, obligatoire) {
         var inp = el('input', { type: 'text', value: p[champ] || '', autocomplete: 'off' });

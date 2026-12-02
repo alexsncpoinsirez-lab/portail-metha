@@ -1522,3 +1522,10 @@ body.futur .st-autreq { color: #d7a6f0; }
 
 /* v88 — bandeau « X pièces affichées sur Y » quand un choix / filtre cache des pièces */
 .st-filtre-actif { margin: 0 0 8px; padding: 8px 10px; border: 1px dashed var(--accent); border-radius: 10px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* v90 — plusieurs références de remplacement */
+.st-remp-liste { display: grid; gap: 6px; margin: 4px 0 10px; }
+.st-remp-ligne { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border: 1px solid var(--bord); border-radius: 10px; background: var(--surface-2); }
+.st-remp-ref { font-weight: 700; font-variant-numeric: tabular-nums; word-break: break-all; }
+.st-remp-ajout { display: flex; gap: 8px; margin-bottom: 10px; }
+.st-remp-ajout input { flex: 1; min-width: 0; }
