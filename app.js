@@ -45,12 +45,38 @@
   }
 
   /* ---------- Préférences légères (localStorage, protégé) ---------- */
+  /* Clé et serveur de chaque site (cle_site_* / api_site_*) : gardés en TROIS exemplaires
+     (localStorage + cookie + IndexedDB, voir Coffre plus bas). Si le téléphone en efface un,
+     la clé est reprise d'un autre au démarrage : les collègues n'ont rien à retaper.
+     Une clé vide n'écrase JAMAIS une clé enregistrée. */
+  function estCoffre(k) { return /^(cle|api)_site_/.test(k); }
+  function cookieLire(k) {
+    try {
+      var m = new RegExp('(?:^|; )pmc_' + k.replace(/[^\w-]/g, '') + '=([^;]*)').exec(document.cookie || '');
+      return m ? JSON.parse(decodeURIComponent(m[1])) : null;
+    } catch (e) { return null; }
+  }
+  function cookieEcrire(k, v) {
+    try { document.cookie = 'pmc_' + k + '=' + encodeURIComponent(JSON.stringify(v)) + ';max-age=34560000;path=/;SameSite=Strict' + (location.protocol === 'https:' ? ';Secure' : ''); } catch (e) {}
+  }
   var Prefs = {
     get: function (k, def) {
-      try { var v = localStorage.getItem('pm_' + k); return v === null ? def : JSON.parse(v); }
-      catch (e) { return def; }
+      var v = null;
+      try { v = localStorage.getItem('pm_' + k); } catch (e) { v = null; }
+      if (v !== null) { try { return JSON.parse(v); } catch (e) { return def; } }
+      if (estCoffre(k)) { // effacée du localStorage : reprise du cookie
+        var c = cookieLire(k);
+        if (c) { try { localStorage.setItem('pm_' + k, JSON.stringify(c)); } catch (e) {} return c; }
+      }
+      return def;
     },
-    set: function (k, v) { try { localStorage.setItem('pm_' + k, JSON.stringify(v)); } catch (e) {} }
+    set: function (k, v) {
+      if (estCoffre(k)) {
+        if (!v && Prefs.get(k, '')) return; // jamais une clé vide à la place d'une clé enregistrée
+        if (v) { cookieEcrire(k, v); try { DB.set('coffre_' + k, v); } catch (e) {} }
+      }
+      try { localStorage.setItem('pm_' + k, JSON.stringify(v)); } catch (e) {}
+    }
   };
 
   /* ---------- Stockage local : IndexedDB ---------- */
@@ -115,6 +141,25 @@
         return tx('outbox', 'readwrite', function (s) { if (s) s['delete'](seqId); else delete memoire.outbox[seqId]; });
       }
     };
+  })();
+
+  /* Coffre : au démarrage, reprise des clés depuis IndexedDB si localStorage ET cookie les ont perdues,
+     recopie dans les 3 emplacements, et demande au téléphone de garder les données de l'appli. */
+  (function coffre() {
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist()['catch'](function () {}); } catch (e) {}
+    var cles = [];
+    ((window.PORTAIL_CONFIG && PORTAIL_CONFIG.sites) || []).forEach(function (s) { cles.push('cle_site_' + s.id, 'api_site_' + s.id); });
+    var repris = false;
+    Promise.all(cles.map(function (k) {
+      return DB.get('coffre_' + k).then(function (vDb) {
+        var v = Prefs.get(k, '');
+        if (v) { if (vDb !== v) DB.set('coffre_' + k, v); if (!cookieLire(k)) cookieEcrire(k, v); return; }
+        if (vDb) { Prefs.set(k, vDb); repris = true; }
+      })['catch'](function () {});
+    })).then(function () {
+      // clé retrouvée alors que l'écran a déjà démarré sans elle : on recharge une fois
+      if (repris && !sessionStorage.getItem('pm_coffre_recharge')) { try { sessionStorage.setItem('pm_coffre_recharge', '1'); } catch (e) {} location.reload(); }
+    });
   })();
 
   /* ---------- Journal réseau : les 40 derniers échanges (Réglages) ---------- */
@@ -774,8 +819,7 @@
             var u = url.value.trim(), k = cle.value.trim();
             if (u && !s.apiUrl && !RE_EXEC.test(u)) { res.textContent = '✗ Adresse invalide : elle doit commencer par https://script.google.com/macros/s/ et finir par /exec'; return; }
             if (!u) { Prefs.set('api_site_' + s.id, ''); Prefs.set('cle_site_' + s.id, k); res.textContent = 'Enregistré (vide)'; return; }
-            // adresse figée dans l'appli : la clé est enregistrée tout de suite (le test dit ensuite si elle est bonne)
-            if (s.apiUrl) Prefs.set('cle_site_' + s.id, k);
+            if (!k) { res.textContent = '✗ La clé est vide : rien n’a été modifié (la clé enregistrée est gardée).'; return; }
             // adresse saisie à la main : on teste AVANT d'enregistrer (une faute de frappe n'écrase plus des réglages qui marchaient)
             res.textContent = 'Test en cours…';
             Api.appeler(u, { action: 'ping', cle: k }, 20000).then(function (j) {
@@ -783,7 +827,12 @@
               Prefs.set('cle_site_' + s.id, k);
               res.textContent = '✓ Connecté à « ' + (j.nomSite || 'serveur') + ' » — enregistré';
               Envoi.vider();
-            })['catch'](function (e) { res.textContent = '✗ ' + e.message + (s.apiUrl ? ' — clé enregistrée, vérifie-la' : ' — rien n’a été modifié'); });
+            })['catch'](function (e) {
+              // clé refusée par le serveur : on garde l'ancienne ; pas de réseau : on enregistre quand même (testée au prochain envoi)
+              var refusee = /cl[ée] du site/i.test(e.message || '');
+              if (s.apiUrl && !refusee) { Prefs.set('cle_site_' + s.id, k); res.textContent = '✗ ' + e.message + ' — clé enregistrée, elle sera vérifiée au prochain envoi'; return; }
+              res.textContent = '✗ ' + e.message + ' — rien n’a été modifié' + (refusee ? ' (l’ancienne clé est gardée)' : '');
+            });
           } }, ['Enregistrer et tester']),
           el('button', { class: 'btn-second', onclick: function () {
             partagerLien(lienConfig([s.id]), 'Portail Métha — ' + s.nom, zone);

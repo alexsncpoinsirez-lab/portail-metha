@@ -520,7 +520,7 @@
           var g = el('div', { class: 'pp-grille' });
           liste.forEach(function (m, i) {
             var mc = machineDe(m.nom);
-            g.appendChild(el('button', { class: 'pp-carte st-carte' + (mc ? ' st-carte-machine' : ''), type: 'button', style: '--i:' + i, onclick: function () { recherche = ''; aller('pieces', m.nom); } }, [
+            g.appendChild(el('button', { class: 'pp-carte st-carte' + (mc ? ' st-carte-machine' : ''), type: 'button', style: '--i:' + i, onclick: function () { recherche = ''; filtre = ''; if (mc) PM.Prefs.set('stock_x_' + S + '_' + m.nom, ''); aller('pieces', m.nom); } }, [
               el('div', { class: 'st-carte-tete' }, [el('span', { class: 'pp-nom' }, [m.nom]),
                 m.nbAlertes ? el('span', { class: 'st-pastille', title: m.nbAlertes + ' pièce(s) sous le seuil' }, [String(m.nbAlertes)]) : null]),
               mc ? el('div', { class: 'st-carte-machine-info' }, [(mc.modele || '') + (mc.serie ? ' · n° ' + mc.serie : '')]) : null,
@@ -693,6 +693,10 @@
             });
             return;
           }
+          if (vues.length < liste.length) conteneur.appendChild(el('div', { class: 'st-filtre-actif' }, [
+            vues.length + ' pièce' + (vues.length > 1 ? 's' : '') + ' affichée' + (vues.length > 1 ? 's' : '') + ' sur ' + liste.length
+              + (choixX === 'stock' ? ' (choix « En stock »)' : choixX === 'x' ? ' (choix « Pas en stock »)' : '') + (f ? ' (filtre « ' + filtre + ' »)' : '') + ' ',
+            el('button', { class: 'btn-second st-mini', type: 'button', onclick: function () { choixX = ''; if (avecX) PM.Prefs.set(clePrefX, ''); choixModele = ''; if (modeles.length) PM.Prefs.set(clePref, ''); filtre = ''; afficher(); } }, ['Tout afficher'])]));
           conteneur.appendChild(tableau(['Référence', 'Désignation', 'Rangement', 'Stock', ''], vues.map(function (p) { return lignePiece(p, false); }), 'st-pieces st-pieces-casier'));
         }
         champ.addEventListener('input', function () { filtre = champ.value; remplir(); });

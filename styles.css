@@ -1519,3 +1519,6 @@ body.futur .eau-barre-ligne.dernier .eau-barre { box-shadow: 0 0 10px var(--neon
 body.futur .st-separe { color: #6fe3cb; }
 .st-autreq { font-size: 11px; font-weight: 700; color: #7d3c98; margin-top: 3px; white-space: nowrap; }
 body.futur .st-autreq { color: #d7a6f0; }
+
+/* v88 — bandeau « X pièces affichées sur Y » quand un choix / filtre cache des pièces */
+.st-filtre-actif { margin: 0 0 8px; padding: 8px 10px; border: 1px dashed var(--accent); border-radius: 10px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
