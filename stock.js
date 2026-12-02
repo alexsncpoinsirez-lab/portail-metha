@@ -455,7 +455,7 @@
           zone.innerHTML = '';
           var t = norm(photoFiltre);
           var liste = (photoMode === 'avec' ? avec : sans).filter(function (p) {
-            return !t || norm([p.designation, p.reference, p.materiel, p.casier, p.casier ? rangementTexte(p.casier) : ''].join(' ')).indexOf(t) >= 0;
+            return !t || norm([p.designation, p.reference, p.substitution, p.ancienneReference, p.materiel, p.casier, p.casier ? rangementTexte(p.casier) : ''].join(' ')).indexOf(t) >= 0;
           });
           if (!liste.length) { zone.appendChild(el('p', { class: 'petit' }, [t ? 'Aucune pièce ne correspond à « ' + photoFiltre + ' ».' : photoMode === 'avec' ? 'Aucune photo pour l’instant. Va dans « Sans photo » pour en prendre.' : 'Toutes les pièces ont une photo 👍'])); return; }
           if (photoMode === 'avec') {
@@ -500,7 +500,7 @@
           zone.innerHTML = '';
           var t = norm(recherche);
           if (t.length >= 2) {
-            var r = toutesPieces().filter(function (p) { return norm([p.designation, p.reference, p.casier, p.ancienneReference].join(' ')).indexOf(t) >= 0; });
+            var r = toutesPieces().filter(function (p) { return norm([p.designation, p.reference, p.substitution, p.casier, p.ancienneReference, p.reperes].join(' ')).indexOf(t) >= 0; }); // réf. de remplacement comprises
             zone.appendChild(r.length ? tableau(['Pièce', 'Matériel', 'Stock', ''], r.slice(0, 80).map(function (p) { return lignePiece(p, true); }), 'st-pieces')
               : el('div', { class: 'vide-msg' }, ['Aucune pièce de ce site ne correspond.']));
             zone.appendChild(el('button', { class: 'btn-second st-large', type: 'button', onclick: function () { aller('recherche'); } }, ['Chercher aussi sur l’autre site']));
@@ -966,7 +966,7 @@
           zone.innerHTML = '';
           var t = norm(champ.value);
           if (t.length < 2) { zone.appendChild(el('p', { class: 'petit' }, ['Tape au moins 2 caractères.'])); return; }
-          toutesPieces().filter(function (p) { return norm([p.designation, p.reference].join(' ')).indexOf(t) >= 0; }).slice(0, 30).forEach(function (p) {
+          toutesPieces().filter(function (p) { return norm([p.designation, p.reference, p.substitution, p.ancienneReference].join(' ')).indexOf(t) >= 0; }).slice(0, 30).forEach(function (p) {
             zone.appendChild(el('button', { class: 'st-sortie-ligne', type: 'button', onclick: function () { fermer(); rangerEtCompter(p, casier); } }, [
               el('span', { class: 'st-sortie-nom' }, [p.designation, el('div', { class: 'st-sous' }, [p.materiel + ' · ' + (p.reference || 'sans réf.') + ' · ' + (p.casier ? rangementTexte(p.casier) : 'sans rangement') + ' · stock ' + p.quantiteStock])])]));
           });
