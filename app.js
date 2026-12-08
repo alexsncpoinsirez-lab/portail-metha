@@ -456,6 +456,7 @@
     taches: '<path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v11h-4zM5.5 8.5h1M11.5 8.5h1M17.5 8.5h1"/>',
     assistant: '<path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H10l-4 4v-4H6a2 2 0 0 1-2-2z"/><path d="M12 6.5l.9 1.9 1.9.9-1.9.9-.9 1.9-.9-1.9-1.9-.9 1.9-.9z"/>',
     carnet: '<path d="M5 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM8 3v18M11 8h5M11 12h5M11 16h3"/>',
+    karcher: '<path d="M3 9h9l2 2h4v3h-4l-2 2H9l-1 4H5l1-4H3z"/><path d="M18 12.5h3"/>',
     fleche: '<path d="M9 5l7 7-7 7"/>'
   };
   function icone(nom, taille) {
@@ -795,6 +796,7 @@
       'Chaque site a son propre serveur. Colle son adresse (se termine par /exec) et sa clé : tous les outils « version rapide » du site s’en servent.'
     ]));
     CFG.sites.forEach(function (s) {
+      if (s.local) return; // outil sans serveur (ex. Kärcher) : rien à régler
       var rapides = s.outils.filter(function (o) { return o.type === 'interne'; });
       var url = el('input', { type: 'url', value: apiSite(s.id), placeholder: 'https://script.google.com/macros/s/…/exec' });
       if (s.apiUrl) { url.readOnly = true; url.title = 'Adresse fixée dans l’appli (config.js)'; }
