@@ -30,7 +30,7 @@
     { n: 'Kärcher jaune — Metha de la Rotte', s: 'HD 10/25 S · réf. 1.286-101.0 · n° série 051302 · 1000 l/h · 250 bar', l: [] },
     { n: 'Kärcher — Arraincourt Biogaz', s: 'HD 10/25-4 S · réf. 1.286-913.0 · n° série 027212 · 2022 · 1000 l/h · 250 bar · buse 047', l: [] },
     { n: 'Kärcher — Aire de lavage Biogaz', s: 'HDS 8/18-4 MX (eau chaude) · réf. 1.077-910.0 · n° série 010583 · 2017 · 800 l/h · 180 bar · buse 043', l: [] },
-    { n: 'Kärcher 4', s: '', l: [] }
+    { n: 'Kärcher — Aire de lavage Biogaz (2022)', s: 'HDS 8/18-4 MX (eau chaude) · réf. 1.077-910.0 · n° série 022482 · 2022 · 800 l/h · 180 bar · buse 043 (2.002-053.0)', l: [] }
   ];
 
   var CLE_ETAT = 'karcher_etat', CLE_PHOTOS = 'karcher_photos';
@@ -79,6 +79,8 @@
     '.kv-alloc span{font-size:14px;color:var(--kmute)}' +
     '.kv-fiche .kv-grid{padding:14px 16px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}' +
     '.kv-fiche .kv-bd h3{font-size:18px}' +
+    '.kv-add{width:100%;min-height:52px;font-size:16px;border:2px dashed #ffe600;margin-bottom:22px}' +
+    '.kv-fh .kv-del{background:#262626;color:#fff;border-color:#444}' +
     '.kv-fc{display:flex;flex-direction:column;gap:6px}' +
     '.kv-imp{background:var(--kcard);border:2px solid #ffe600;border-radius:12px;padding:14px;margin-bottom:14px;font-size:14px}' +
     '.kv-imp p{margin:0 0 8px}' +
@@ -120,6 +122,13 @@
 
       Promise.all([PM.DB.get(CLE_ETAT), PM.DB.get(CLE_PHOTOS)]).then(function (r) {
         E = r[0] && Array.isArray(r[0].m) ? r[0] : { vue: 'f', lock: true, per: false, m: JSON.parse(JSON.stringify(MACHINES_DEFAUT)) };
+        // ajout de l'HDS 8/18-4 MX n° 022482 sur les appareils déjà remplis (place libre « Kärcher 4 » sinon en fin de liste)
+        if (!E.m.some(function (m) { return /022482/.test(m.s || ''); })) {
+          var nv = { n: 'Kärcher — Aire de lavage Biogaz (2022)', s: MACHINES_DEFAUT[3].s, l: [] };
+          var libre = E.m.filter(function (m) { return /^Kärcher \d+$/.test(m.n) && !m.s && !(m.l || []).length; })[0];
+          if (libre) { libre.n = nv.n; libre.s = nv.s; } else E.m.push(nv);
+          sauver();
+        }
         photos = r[1] && typeof r[1] === 'object' ? r[1] : {};
         dessiner();
       });
@@ -175,7 +184,8 @@
             var libres = PIECES.filter(function (p) { return m.l.indexOf(p.r) < 0; });
             return '<section class="kv-fiche">' +
               '<div class="kv-fh"><input class="kv-nom" data-mn="' + mi + '" value="' + esc(m.n) + '" aria-label="Nom de la machine">' +
-              '<input class="kv-inf" data-ms="' + mi + '" value="' + esc(m.s) + '" placeholder="Modèle / n° de série / emplacement" aria-label="Infos machine"></div>' +
+              '<input class="kv-inf" data-ms="' + mi + '" value="' + esc(m.s) + '" placeholder="Modèle / n° de série / emplacement" aria-label="Infos machine">' +
+              (E.lock ? '' : '<button class="kv-btn kv-np kv-del" type="button" data-delm="' + mi + '">Supprimer la machine</button>') + '</div>' +
               (E.lock ? '' : '<div class="kv-alloc kv-np">' +
                 (libres.length ? '<select data-sel="' + mi + '"><option value="">+ Associer une pièce à cette machine…</option>' +
                   libres.map(function (p) { return '<option value="' + esc(p.r) + '">' + esc(p.n) + (p.h ? '' : ' — ' + esc(p.r)) + '</option>'; }).join('') + '</select>' : '') +
@@ -189,6 +199,7 @@
                 : '<p class="kv-vide kv-np">Aucune pièce associée.' + (E.lock ? ' Touche « Déverrouiller » pour en ajouter.' : ' Choisis une pièce dans la liste ci-dessus.') + '</p>') +
               '</section>';
           }).join('');
+          if (!E.lock) h += '<button class="kv-btn kv-np kv-add" type="button" data-act="addm">+ Ajouter une machine</button>';
         }
         racine.innerHTML = h;
       }
@@ -251,6 +262,10 @@
           var a = b.getAttribute('data-act');
           if (a === 'lock') { E.lock = !E.lock; sauver(); dessiner(); }
           else if (a === 'per') { E.per = !E.per; sauver(); dessiner(); }
+          else if (a === 'addm') {
+            E.m.push({ n: 'Kärcher ' + (E.m.length + 1), s: '', l: [] }); sauver(); dessiner();
+            var ins = racine.querySelectorAll('.kv-nom'); if (ins.length) { ins[ins.length - 1].focus(); ins[ins.length - 1].select(); }
+          }
           else if (a === 'imp') { imp = !imp; dessiner(); }
           else if (a === 'impgo') { if (!armer(b)) return; importer(); }
           else if (a === 'print') { try { window.print(); } catch (er) { PM.toast('Impression indisponible ici'); } }
@@ -258,6 +273,8 @@
         }
         b = t.closest('[data-rm]');
         if (b) { e.stopPropagation(); if (!armer(b)) return; delete photos[b.getAttribute('data-rm')]; sauverPhotos(); dessiner(); return; }
+        b = t.closest('[data-delm]');
+        if (b) { if (!armer(b)) return; E.m.splice(+b.getAttribute('data-delm'), 1); sauver(); dessiner(); PM.toast('Machine supprimée'); return; }
         b = t.closest('[data-un]');
         if (b) { if (!armer(b)) return; var m = E.m[+b.getAttribute('data-un')], r = b.getAttribute('data-r'); m.l = m.l.filter(function (x) { return x !== r; }); sauver(); dessiner(); return; }
         if (t.closest('a')) return;
