@@ -31,6 +31,12 @@
   }
   function sousSeuil(stock, seuil) { return seuil > 0 && stock !== null && stock !== undefined && stock <= seuil; }
   function cleLigne(l) { return cleRef(l.o) || (texte(l.o) ? '' : cleRef(l.a)); }
+  // Référence changée chez le fabricant : l'ancienne est gardée dans « Adaptable / note » (même règle que le serveur)
+  function noteAncienne(a, anc) {
+    var n = 'anc. réf ' + texte(anc), ka = cleRef(anc);
+    if (!texte(a) || cleRef(a) === ka) return n;
+    return norm(a).indexOf(norm(anc)) >= 0 ? texte(a) : texte(a) + ' · ' + n;
+  }
   function teinte(m) {
     var k = norm(m);
     if (TEINTES[k]) return TEINTES[k];
@@ -103,6 +109,7 @@
     var marques = (T.marques || []).slice();
     var engins = (T.engins || []).map(function (e) { return { nom: e.nom, marque: e.marque || SANS_MARQUE, site: e.site || '' }; });
     var lignes = (T.filtres || []).map(function (l) { return Object.assign({}, l); });
+    var renomme = {};   // ancienne clé -> nouvelle clé (référence changée, pas encore confirmée)
     function engin(nom) { return engins.filter(function (e) { return norm(e.nom) === norm(nom); })[0]; }
     function trouverLigne(a) {
       return lignes.filter(function (l) { return l.l === a.ligne && norm(l.e) === norm(a.engin) && l.o === texte(a.avantOrigine); })[0]
@@ -123,6 +130,9 @@
       } else if (a.type === 'filtration.supprimerFiltre') {
         var s = trouverLigne(a);
         if (s) lignes.splice(lignes.indexOf(s), 1);
+      } else if (a.type === 'filtration.nouvelleRef') {
+        var ka = cleRef(a.ancienne);
+        if (ka) { renomme[ka] = cleRef(a.nouvelle); lignes.forEach(function (x) { if (cleLigne(x) === ka) { x.o = texte(a.nouvelle); x.a = noteAncienne(x.a, a.ancienne); x.enAttente = true; } }); }
       }
     });
     // références (stock commun à toutes les lignes d'une même référence)
@@ -138,7 +148,7 @@
       if (r.engins.indexOf(l.e) < 0) r.engins.push(l.e);
     });
     (attente || []).forEach(function (a) {
-      var r = refs[cleRef(a.reference)];
+      var r = refs[cleRef(a.reference)] || refs[renomme[cleRef(a.reference)]];
       if (!r) return;
       if (a.type === 'filtration.inventaire') { r.stock = a.compte; r.enAttente = true; }
       else if (a.type === 'filtration.mouvement') { r.stock = Math.max(0, (r.stock || 0) + (a.sens === 'entree' ? a.quantite : -a.quantite)); r.enAttente = true; }
@@ -600,6 +610,7 @@
             saisir({ type: 'filtration.filtre', engin: e.nom, site: e.site, type2: t, origine: o, adaptable: a, qte: q, seuil: s, stock: k && D.refs[k] ? null : (isNaN(st) ? null : st) });
           }
         } }, [l ? 'Enregistrer' : 'Ajouter le filtre']));
+        if (r0) contenu.push(el('button', { class: 'btn-second st-large', type: 'button', onclick: function () { fermer(); ouvrirNouvelleRef(r0); } }, ['🔁 La référence a changé (même place en stock)']));
         if (l && l.l) contenu.push(el('button', { class: 'btn-second st-large', type: 'button', onclick: function () {
           if (!window.confirm('Retirer « ' + (l.t || '') + ' ' + (l.o || l.a) + ' » de ' + e.nom + ' ?\n(La ligne est vidée dans la feuille, l’historique est gardé.)')) return;
           fermer(); saisir({ type: 'filtration.supprimerFiltre', ligne: l.l, engin: e.nom, avantOrigine: l.o, avantType: l.t });
@@ -607,6 +618,25 @@
         fermer = modale(l ? 'Modifier le filtre' : 'Nouveau filtre', e.nom, contenu);
         majInfo();
         if (!l) setTimeout(function () { type.focus(); }, 30);
+      }
+
+      /* ---------- référence changée : nouvelle réf, même stock, sur tous les engins qui l'utilisent ---------- */
+      function ouvrirNouvelleRef(r) {
+        var nv = el('input', { type: 'text', placeholder: 'nouvelle référence', autocomplete: 'off', autocapitalize: 'characters' });
+        var msg = el('div', { class: 'petit', style: 'margin:-6px 0 12px' });
+        var fermer = modale('La référence a changé', 'Ancienne réf. ' + r.ref, [
+          el('p', { class: 'petit' }, ['La nouvelle référence prend la place de ' + r.ref + ' sur ' + (r.engins.length > 1 ? 'les ' + r.engins.length + ' engins' : 'l’engin') + ' (' + r.engins.join(', ') + '). '
+            + 'Stock (' + (r.stock === null ? 'non renseigné' : r.stock) + ') et seuil mini (' + r.seuil + ') sont gardés. L’ancienne réf. reste notée dans « Adaptable / note » : on la retrouve toujours à la recherche.']),
+          champ('Nouvelle référence', nv), msg,
+          el('button', { class: 'btn-principal', type: 'button', onclick: function () {
+            var n = texte(nv.value), k = cleRef(n);
+            if (!k) { msg.textContent = 'Ce n’est pas une référence (il faut au moins un chiffre).'; nv.focus(); return; }
+            if (k === r.k) { msg.textContent = 'C’est la même référence.'; nv.focus(); return; }
+            if (D.refs[k]) { msg.textContent = 'Cette référence existe déjà dans le listing (' + D.refs[k].engins.join(', ') + ', stock ' + (D.refs[k].stock === null ? '?' : D.refs[k].stock) + '). Corrige plutôt les lignes avec ✎.'; return; }
+            fermer();
+            if (saisir({ type: 'filtration.nouvelleRef', ancienne: r.ref, nouvelle: n })) PM.toast(r.ref + ' → ' + n + ' (stock gardé)');
+          } }, ['Enregistrer la nouvelle référence'])]);
+        setTimeout(function () { nv.focus(); }, 30);
       }
 
       /* ---------- inventaire annuel ---------- */
