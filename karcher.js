@@ -36,54 +36,66 @@
   var CLE_ETAT = 'karcher_etat', CLE_PHOTOS = 'karcher_photos';
 
   var CSS = '' +
-    'body[data-site="karcher"]{--accent:#c9a400}' +
-    'body.futur[data-site="karcher"]{--neon:#ffe600;--accent:#ffe600}' +
-    '.kv-barre{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}' +
-    '.kv-barre button{min-height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--bord);background:var(--surface);color:var(--texte);font:inherit;font-weight:650;font-size:14px}' +
+    /* même look que la page « Vignettes pièces Kärcher » : atelier jaune / noir, Barlow */
+    'body[data-site="karcher"]{--kbg:#f4f4f1;--kcard:#fff;--kink:#111;--kmute:#5d5d5d;--kline:#d9d9d4;background:#f4f4f1!important;--accent:#c9a400}' +
+    '@media (prefers-color-scheme:dark){body[data-site="karcher"]{--kbg:#141414;--kcard:#1f1f1f;--kink:#f1f1f1;--kmute:#a9a9a9;--kline:#383838;background:#141414!important}}' +
+    'body.futur[data-site="karcher"]{--kbg:#141414;--kcard:#1f1f1f;--kink:#f1f1f1;--kmute:#a9a9a9;--kline:#383838;--neon:#ffe600;background:#141414!important}' +
+    'body[data-site="karcher"]::before{display:none!important}' +
+    'body[data-site="karcher"] .vue{max-width:1240px}' +
+    '.kv-root{font-family:Barlow,system-ui,sans-serif;color:var(--kink)}' +
+    '.kv-root h1,.kv-root h3,.kv-hd{font-family:"Barlow Condensed",Barlow,sans-serif}' +
+    '.kv-top{background:#111;color:#fff;border-radius:14px;padding:18px 16px 16px;border-bottom:8px solid #ffe600;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;margin-bottom:14px}' +
+    '.kv-top h1{margin:0;font-size:clamp(28px,5vw,42px);line-height:1.05;font-weight:700;color:#fff}' +
+    '.kv-top p{margin:4px 0 0;color:#cfcfcf;font-size:14px}' +
+    '.kv-barre{display:flex;flex-wrap:wrap;gap:8px}' +
+    '.kv-barre button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid #444;background:#262626;color:#fff;font:600 15px Barlow,sans-serif;cursor:pointer}' +
     '.kv-barre button.on{background:#ffe600;color:#111;border-color:#ffe600}' +
-    '.kv-aide{font-size:13px;color:var(--texte-2);margin:0 0 14px}' +
-    '.kv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}' +
-    '.kv-vg{background:#fff;color:#111;border:1px solid #d9d9d4;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;break-inside:avoid}' +
-    '.kv-hd{background:#ffe600;color:#111;padding:8px 12px;font:800 20px/1.1 "Saira Extra Condensed","Space Grotesk",sans-serif;letter-spacing:.02em}' +
-    '.kv-ph{position:relative;aspect-ratio:4/3;background:#fafaf7;border-bottom:1px solid #e3e3de;display:grid;place-items:center;color:#777;font-size:13px;text-align:center;cursor:pointer}' +
+    '.kv-aide{font-size:14px;color:var(--kmute);margin:0 0 14px}' +
+    '.kv-aide b{color:var(--kink)}' +
+    '.kv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}' +
+    '.kv-vg{background:var(--kcard);color:var(--kink);border:1px solid var(--kline);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;break-inside:avoid}' +
+    '.kv-hd{background:#ffe600;color:#111;padding:8px 12px;font-weight:700;font-size:22px;line-height:1;letter-spacing:.02em}' +
+    '.kv-ph{position:relative;aspect-ratio:4/3;background:#fafaf7;border-bottom:1px solid var(--kline);display:grid;place-items:center;color:#888;font-size:14px;text-align:center;cursor:pointer}' +
     '.kv-ph img{width:100%;height:100%;object-fit:contain;background:#fff}' +
     '.kv-ph.drag{outline:3px dashed #1a73e8;outline-offset:-6px}' +
     '.kv-ph .kv-rm{position:absolute;top:6px;right:6px}' +
     '.kv-bd{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}' +
-    '.kv-bd h3{margin:0;font-size:17px;line-height:1.2;color:#111}' +
-    '.kv-ds{margin:0;font-size:13px;line-height:1.4;color:#555}' +
-    '.kv-tag{align-self:start;font-size:12px;font-weight:650;padding:2px 8px;border-radius:4px;border:1px dashed #888;color:#666}' +
-    '.kv-ft{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;font-size:12px;color:#666}' +
-    '.kv-ft a{color:#444;font-weight:650}' +
+    '.kv-bd h3{margin:0;font-size:21px;line-height:1.05;font-weight:700;color:var(--kink)}' +
+    '.kv-ds{margin:0;font-size:14px;line-height:1.4;color:var(--kmute)}' +
+    '.kv-tag{align-self:start;font-size:13px;font-weight:600;padding:2px 8px;border-radius:4px;border:1px dashed var(--kmute);color:var(--kmute)}' +
+    '.kv-ft{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;font-size:13px;color:var(--kmute)}' +
+    '.kv-ft a{color:inherit;font-weight:600}' +
     '.kv-lk{display:flex;flex-direction:column;align-items:flex-end;gap:2px}' +
-    '.kv-btn{min-height:34px;padding:0 10px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#444;font:inherit;font-size:13px;font-weight:600}' +
+    '.kv-btn{min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--kline);background:var(--kcard);color:var(--kink);font:600 14px Barlow,sans-serif;cursor:pointer}' +
     '.kv-btn.armed{background:#c62828;color:#fff;border-color:#c62828}' +
-    '.kv-fiche{background:var(--surface);border:1px solid var(--bord);border-radius:16px;overflow:hidden;margin-bottom:18px;break-after:page}' +
-    '.kv-fh{background:#111;padding:12px;border-bottom:5px solid #ffe600;display:grid;gap:8px}' +
-    '.kv-fh input{min-height:42px;border-radius:10px;border:1px solid #444;background:#222;color:#fff;padding:0 12px;font:inherit}' +
-    '.kv-fh input.kv-nom{font-size:19px;font-weight:700}' +
-    '.kv-fh input.kv-inf{font-size:14px}' +
-    '.kv-alloc{padding:12px;border-bottom:1px solid var(--bord);display:flex;flex-wrap:wrap;gap:8px;align-items:center}' +
-    '.kv-alloc select{flex:1 1 260px;min-height:44px;border-radius:10px;border:1px solid var(--bord);background:var(--surface);color:var(--texte);padding:0 10px;font:inherit;font-size:15px}' +
-    '.kv-alloc span{font-size:13px;color:var(--texte-2)}' +
-    '.kv-fiche .kv-grid{padding:12px}' +
+    '.kv-fiche{background:var(--kcard);border:1px solid var(--kline);border-radius:12px;overflow:hidden;margin-bottom:22px;break-after:page}' +
+    '.kv-fh{background:#111;padding:14px 16px;border-bottom:6px solid #ffe600;display:flex;flex-wrap:wrap;gap:10px;align-items:center}' +
+    '.kv-fh input{min-height:44px;border-radius:8px;border:1px solid #444;background:#262626;color:#fff;padding:0 12px}' +
+    '.kv-fh input.kv-nom{flex:1 1 220px;font:700 20px "Barlow Condensed",Barlow,sans-serif}' +
+    '.kv-fh input.kv-inf{flex:1 1 220px;font:500 16px Barlow,sans-serif}' +
+    '.kv-alloc{padding:12px 16px;border-bottom:1px solid var(--kline);display:flex;flex-wrap:wrap;gap:10px;align-items:center}' +
+    '.kv-alloc select{flex:1 1 min(300px,100%);max-width:100%;min-height:44px;border-radius:8px;border:1px solid var(--kline);background:var(--kcard);color:var(--kink);padding:0 12px;font:16px Barlow,sans-serif}' +
+    '.kv-alloc span{font-size:14px;color:var(--kmute)}' +
+    '.kv-fiche .kv-grid{padding:14px 16px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}' +
+    '.kv-fiche .kv-bd h3{font-size:18px}' +
     '.kv-fc{display:flex;flex-direction:column;gap:6px}' +
-    '.kv-imp{background:var(--surface);border:2px solid #ffe600;border-radius:14px;padding:12px;margin-bottom:14px;font-size:14px}' +
+    '.kv-imp{background:var(--kcard);border:2px solid #ffe600;border-radius:12px;padding:14px;margin-bottom:14px;font-size:14px}' +
     '.kv-imp p{margin:0 0 8px}' +
-    '.kv-imp textarea{width:100%;height:90px;border-radius:10px;border:1px solid var(--bord);background:var(--surface-2);color:var(--texte);padding:8px;font:12px monospace}' +
-    '.kv-imp-act{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--texte-2)}' +
-    '.kv-vide{padding:14px 12px;color:var(--texte-2);font-size:14px;margin:0}' +
+    '.kv-imp textarea{width:100%;height:90px;border-radius:8px;border:1px solid var(--kline);background:var(--kbg);color:var(--kink);padding:8px;font:12px monospace}' +
+    '.kv-imp-act{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:13px;color:var(--kmute)}' +
+    '.kv-vide{padding:18px 16px;color:var(--kmute);font-size:15px;margin:0}' +
     '@media print{' +
     ' @page{size:A4;margin:10mm}' +
-    ' body[data-site="karcher"]{background:#fff!important}' +
-    ' body[data-site="karcher"]::before,body[data-site="karcher"] .barre,body[data-site="karcher"] .toast,body[data-site="karcher"] .pm-maj,.kv-np{display:none!important}' +
+    ' body[data-site="karcher"]{background:#fff!important;--kcard:#fff;--kink:#111;--kmute:#444;--kline:#999}' +
+    ' body[data-site="karcher"] .barre,body[data-site="karcher"] .toast,body[data-site="karcher"] .pm-maj,.kv-np{display:none!important}' +
     ' body[data-site="karcher"] .vue{max-width:none;padding:0}' +
+    ' .kv-top{background:#fff;color:#111;padding:6px 0 8px;border-radius:0}.kv-top h1{color:#111;font-size:24px}.kv-top p{color:#444}' +
     ' .kv-grid{grid-template-columns:repeat(3,1fr)!important;gap:0!important}' +
     ' .kv-vg{border:1px dashed #999;border-radius:0}' +
-    ' .kv-fiche{border:0;background:#fff}' +
-    ' .kv-fh{background:#fff;padding:4px 0}' +
+    ' .kv-fiche{border:0}' +
+    ' .kv-fh{background:#fff;padding:6px 0}' +
     ' .kv-fh input{background:#fff;color:#111;border:0;padding:0}' +
-    ' .kv-hd,.kv-fh{-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+    ' .kv-hd,.kv-fh,.kv-top{-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
     '}';
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -95,9 +107,13 @@
     afficher: function (vue) {
       if (!document.getElementById('kv-css')) {
         var st = document.createElement('style'); st.id = 'kv-css'; st.textContent = CSS; document.head.appendChild(st);
+        var ft = document.createElement('link'); ft.rel = 'stylesheet';
+        ft.href = 'https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap';
+        document.head.appendChild(ft);
       }
       var E = null, photos = {}, cible = null, imp = false;
       var racine = document.createElement('div');
+      racine.className = 'kv-root';
       vue.appendChild(racine);
       racine.innerHTML = '<p class="kv-aide">Chargement…</p>';
 
@@ -130,13 +146,16 @@
       }
 
       function dessiner() {
-        var h = '<div class="kv-barre kv-np">' +
+        var nbRef = PIECES.length;
+        var h = '<header class="kv-top"><div><h1>Vignettes pièces Kärcher</h1>' +
+          '<p>Commande n° 93895572 du 28/11/2026 — Kärcher Store Schreiber — ' + nbRef + ' pièces (dont hors devis)</p></div>' +
+          '<div class="kv-barre kv-np" role="toolbar">' +
           '<button type="button" data-vue="f" class="' + (E.vue === 'f' ? 'on' : '') + '">Fiches machines</button>' +
           '<button type="button" data-vue="v" class="' + (E.vue === 'v' ? 'on' : '') + '">Vignettes</button>' +
           (E.vue === 'v' ? '<button type="button" data-act="per">' + (E.per ? '1 vignette par référence' : '1 vignette par pièce') + '</button>' : '') +
           '<button type="button" data-act="lock" class="' + (E.lock ? '' : 'on') + '">' + (E.lock ? 'Déverrouiller' : 'Verrouiller') + '</button>' +
           '<button type="button" data-act="print">Imprimer</button>' +
-          '<button type="button" data-act="imp" class="' + (imp ? 'on' : '') + '">Importer</button></div>';
+          '<button type="button" data-act="imp" class="' + (imp ? 'on' : '') + '">Importer</button></div></header>';
         if (imp) h += '<div class="kv-imp kv-np"><p><b>Reprendre ce que tu as saisi dans la page de vignettes</b><br>' +
           '1. Dans la page de vignettes : bouton « Exporter vers le portail » → « Copier le code ».<br>2. Colle le code ici puis touche « Importer ».</p>' +
           '<textarea id="kvImpTxt" placeholder="KARCHER1:{…}"></textarea>' +
