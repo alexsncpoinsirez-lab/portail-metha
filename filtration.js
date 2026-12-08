@@ -487,8 +487,39 @@
             }))]),
             el('td', {}, [el('button', { class: 'st-qte' + (r.bas ? ' fi-bas' : ''), type: 'button', onclick: function () { ouvrirMouvement(r, r.engins[0], r.lignes[0], 'sortie'); } }, [r.stock === null ? '?' : String(r.stock)]),
               el('div', { class: 'st-sous' }, ['mini ' + r.seuil])]),
-            el('td', { class: 'pp-actions' }, [el('button', { class: 'btn-second st-mini fi-sortie', type: 'button', onclick: function () { ouvrirMouvement(r, r.engins[0], r.lignes[0], 'sortie'); } }, ['− Sortie'])])]);
+            el('td', { class: 'pp-actions' }, [el('button', { class: 'btn-second st-mini fi-sortie', type: 'button', onclick: function () { ouvrirMouvement(r, r.engins[0], r.lignes[0], 'sortie'); } }, ['− Sortie']),
+              el('button', { class: 'pp-icone', type: 'button', title: 'Modifier la référence', onclick: function () { ouvrirRef(r); } }, ['✎'])])]);
         }), 'fi-table');
+      }
+
+      /* ---------- ✎ depuis la recherche : une référence = toutes ses lignes (tous les engins) ---------- */
+      function ouvrirRef(r) {
+        var l0 = r.lignes[0] || {};
+        var note = el('input', { type: 'text', placeholder: 'ex. 8095212, SO 216, W 9102 (facultatif)', value: texte(l0.a), autocomplete: 'off' });
+        var parEngin = {};
+        r.lignes.forEach(function (l) { if (!parEngin[norm(l.e)]) parEngin[norm(l.e)] = l; });
+        var boutonsEngins = Object.keys(parEngin).map(function (k) {
+          var l = parEngin[k], e = D.engins.filter(function (x) { return norm(x.nom) === k; })[0] || { nom: l.e, site: l.s || '' };
+          return el('button', { class: 'btn-second st-mini', type: 'button', onclick: function () { fermer(); ouvrirFiltre(e, l); } }, ['✎ ' + e.nom + (l.t ? ' (' + l.t + ')' : '')]);
+        });
+        function enregistrerNote() {
+          var a = texte(note.value);
+          if (!PM.Prefs.get('agent', '')) { demanderAgent(enregistrerNote); return; }
+          var aFaire = r.lignes.filter(function (l) { return texte(l.a) !== a; });
+          fermer();
+          if (!aFaire.length) return;
+          aFaire.forEach(function (l) {
+            saisir({ type: 'filtration.modifFiltre', ligne: l.l, engin: l.e, avantOrigine: l.o, avantType: l.t, type2: l.t, origine: l.o, adaptable: a, qte: l.q || 1, seuil: r.seuil }, true);
+          });
+          afficher();
+          PM.toast('Note enregistrée sur ' + aFaire.length + ' ligne' + (aFaire.length > 1 ? 's' : '') + ' (' + r.engins.join(', ') + ')');
+        }
+        var fermer = modale('Modifier ' + r.ref, (r.types.join(', ') || 'filtre') + ' — stock ' + (r.stock === null ? '?' : r.stock) + ', sur ' + r.engins.join(', '), [
+          champ('Adaptable / note', note, 'Autres réf. du même filtre. Enregistrée sur tous les engins qui l’utilisent.'),
+          el('button', { class: 'btn-principal', type: 'button', onclick: enregistrerNote }, ['Enregistrer la note']),
+          el('button', { class: 'btn-second st-large', type: 'button', onclick: function () { fermer(); ouvrirNouvelleRef(r); } }, ['🔁 La référence a changé (même place en stock)']),
+          el('div', { class: 'st-sous-titre' }, ['Modifier une seule ligne (type, quantité, seuil…)']),
+          el('div', { class: 'st-actions' }, boutonsEngins)]);
       }
 
       /* ---------- fenêtre sortie / entrée ---------- */
