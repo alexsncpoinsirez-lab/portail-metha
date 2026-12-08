@@ -71,7 +71,8 @@
     '.kv-fiche{background:var(--kcard);border:1px solid var(--kline);border-radius:12px;overflow:hidden;margin-bottom:22px;break-after:page}' +
     '.kv-fh{background:#111;padding:14px 16px;border-bottom:6px solid #ffe600;display:flex;flex-wrap:wrap;gap:10px;align-items:center}' +
     '.kv-fh input{min-height:44px;border-radius:8px;border:1px solid #444;background:#262626;color:#fff;padding:0 12px}' +
-    '.kv-fh input.kv-nom{flex:1 1 220px;font:700 20px "Barlow Condensed",Barlow,sans-serif}' +
+    '.kv-fh input.kv-nom{flex:1 1 220px;font:700 20px "Barlow Condensed",Barlow,sans-serif;background:#ffe600;color:#111;border-color:#ffe600}' +
+    '.kv-fh input.kv-nom:focus{outline:3px solid #fff;outline-offset:1px}' +
     '.kv-fh input.kv-inf{flex:1 1 220px;font:500 16px Barlow,sans-serif}' +
     '.kv-alloc{padding:12px 16px;border-bottom:1px solid var(--kline);display:flex;flex-wrap:wrap;gap:10px;align-items:center}' +
     '.kv-alloc select{flex:1 1 min(300px,100%);max-width:100%;min-height:44px;border-radius:8px;border:1px solid var(--kline);background:var(--kcard);color:var(--kink);padding:0 12px;font:16px Barlow,sans-serif}' +
