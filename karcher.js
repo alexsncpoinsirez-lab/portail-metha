@@ -10,26 +10,27 @@
   var PM = window.PM;
 
   var PIECES = [
-    { r: '2.113-008.0', u: 22.50, n: 'Powerbuse TR 25° (043)', d: 'Buse jet plat 25°, calibre 043, filetage TR. Grand rendement de surface sur salissures tenaces.' },
-    { r: '4.112-000.0', u: 75.62, n: 'Lance TR 1050 mm', d: 'Lance haute pression inox, longueur 1050 mm, raccord TR.' },
-    { r: '4.118-005.0', u: 83.91, n: 'Pistolet EASY!Force Advanced', d: 'Pistolet haute pression qui utilise la force de recul du jet : gâchette sans effort de maintien.' },
-    { r: '4.118-008.0', u: 70.20, n: 'Régulateur Servo Control TR', d: 'Réglage pression / débit directement sur la lance. Pour HD/HDS de 750 à 1100 l/h.' },
-    { r: '4.114-027.0', u: 104.31, n: 'Rotabuse grande TR (050)', d: 'Buse rotative (« fraise à saleté »), calibre 050, pour encrassements très durs.' },
-    { r: '2.113-009.0', u: 22.50, n: 'Powerbuse TR 25° (047)', d: 'Buse jet plat 25°, calibre 047, filetage TR.' },
-    { r: '4.112-011.0', u: 16.21, n: 'Raccord de buse EASY!Lock', d: 'Nozzle connector : porte-buse à visser en bout de lance EASY!Lock.' },
+    { r: '2.113-008.0', img: 'icons/karcher/2.113-008.0.jpg', u: 22.50, n: 'Powerbuse TR 25° (043)', d: 'Buse jet plat 25°, calibre 043, filetage TR. Grand rendement de surface sur salissures tenaces.' },
+    { r: '4.112-000.0', img: 'icons/karcher/4.112-000.0.jpg', u: 75.62, n: 'Lance TR 1050 mm', d: 'Lance haute pression inox, longueur 1050 mm, raccord TR.' },
+    { r: '4.118-005.0', img: 'icons/karcher/4.118-005.0.jpg', u: 83.91, n: 'Pistolet EASY!Force Advanced', d: 'Pistolet haute pression qui utilise la force de recul du jet : gâchette sans effort de maintien.' },
+    { r: '4.118-008.0', img: 'icons/karcher/4.118-008.0.jpg', u: 70.20, n: 'Régulateur Servo Control TR', d: 'Réglage pression / débit directement sur la lance. Pour HD/HDS de 750 à 1100 l/h.' },
+    { r: '4.114-027.0', img: 'icons/karcher/4.114-027.0.jpg', u: 104.31, n: 'Rotabuse grande TR (050)', d: 'Buse rotative (« fraise à saleté »), calibre 050, pour encrassements très durs.' },
+    { r: '2.113-009.0', img: 'icons/karcher/2.113-009.0.jpg', u: 22.50, n: 'Powerbuse TR 25° (047)', d: 'Buse jet plat 25°, calibre 047, filetage TR.' },
+    { r: '4.112-011.0', img: 'icons/karcher/4.112-011.0.jpg', u: 16.21, n: 'Raccord de buse EASY!Lock', d: 'Nozzle connector : porte-buse à visser en bout de lance EASY!Lock.' },
     { r: '4.100-688.0', u: 22.50, n: 'Kit joints lances EASY!Lock', d: 'Seal kit : jeu de joints de rechange pour les raccords de lances EASY!Lock.', k: 'kit' },
-    { r: '4.111-037.0', u: 27.30, n: 'Adaptateur rallonge flexible 9 TR', d: 'Raccord pour mettre deux flexibles haute pression bout à bout.' },
-    { r: '6.110-032.0', u: 189.56, n: 'Flexible HP TR 20 m', d: 'Flexible haute pression 20 m, 315 bar, DN 8, raccords TR.' },
-    { r: '2.880-001.0', u: 6.60, n: 'Jeu de joints toriques EASY!Lock TR', d: 'Kit de 9 joints pour lances et flexibles TR EASY!Lock : joints toriques noirs + bagues d’appui jaunes.', k: 'kit', x: 'Hors devis', l: 'https://www.kaerchershop-schreiber.de/en/kaercher-ersatzteilsatz-dichtungen-tr.html' },
-    { r: '4.111-031.0', u: 43.33, n: 'Adaptateur 3 M22IG-TR22AG', d: 'Relie un ancien pistolet en M22 x 1,5 (femelle, repère noir) à une lance ou un Servo Control EASY!Lock TR22 (mâle, repère gris). 300 bar max, 155 °C.', x: 'Hors devis', l: 'https://www.kaercher.com/int/accessory/adapter-3-m22ig-tr22ag-41110310.html' },
+    { r: '4.111-037.0', img: 'icons/karcher/4.111-037.0.jpg', u: 27.30, n: 'Adaptateur rallonge flexible 9 TR', d: 'Raccord pour mettre deux flexibles haute pression bout à bout.' },
+    { r: '6.110-032.0', img: 'icons/karcher/6.110-032.0.jpg', u: 189.56, n: 'Flexible HP TR 20 m', d: 'Flexible haute pression 20 m, 315 bar, DN 8, raccords TR.' },
+    { r: '2.880-001.0', img: 'icons/karcher/2.880-001.0.jpg', u: 6.60, n: 'Jeu de joints toriques EASY!Lock TR', d: 'Kit de 9 joints pour lances et flexibles TR EASY!Lock : joints toriques noirs + bagues d’appui jaunes.', k: 'kit', x: 'Hors devis', l: 'https://www.kaerchershop-schreiber.de/en/kaercher-ersatzteilsatz-dichtungen-tr.html' },
+    { r: '4.111-031.0', img: 'icons/karcher/4.111-031.0.jpg', u: 43.33, n: 'Adaptateur 3 M22IG-TR22AG', d: 'Relie un ancien pistolet en M22 x 1,5 (femelle, repère noir) à une lance ou un Servo Control EASY!Lock TR22 (mâle, repère gris). 300 bar max, 155 °C.', x: 'Hors devis', l: 'https://www.kaercher.com/int/accessory/adapter-3-m22ig-tr22ag-41110310.html' },
     { r: 'furet-rotative', h: 'Buse de furet rotative', n: 'Buse de furet rotative', d: 'Tête tournante (bague laiton + joint torique) avec jets vers l’arrière : elle tire le flexible dans la canalisation et décape la paroi en tournant. Taraudage femelle, Ø 11,8 mm.', x: 'Hors devis', s: 'buse furet rotative débouchage canalisation nettoyeur haute pression', img: 'icons/karcher/furet-rotative.jpg' },
     { r: 'furet-fixe', h: 'Buse de furet fixe', n: 'Buse de furet fixe inox', d: 'Tête fixe en inox avec jets orientés vers l’arrière : elle fait avancer le flexible dans la canalisation pour la déboucher. Taraudage femelle, Ø 11,8 mm.', x: 'Hors devis', s: 'buse furet fixe inox débouchage canalisation nettoyeur haute pression', img: 'icons/karcher/furet-fixe.jpg' }
   ];
 
   var MACHINES_DEFAUT = [
-    { n: 'Kärcher jaune — Metha de la Rotte', s: 'HD 10/25 S · réf. 1.286-101.0 · n° série 051302 · 1000 l/h · 250 bar', l: [] },
-    { n: 'Kärcher — Arraincourt Biogaz', s: 'HD 10/25-4 S · réf. 1.286-913.0 · n° série 027212 · 2022 · 1000 l/h · 250 bar · buse 047', l: [] },
-    { n: 'Kärcher — Aire de lavage Biogaz', s: 'HDS 8/18-4 MX (eau chaude) · réf. 1.077-910.0 · n° série 010583 · 2017 · 800 l/h · 180 bar · buse 043', l: [] },
+    { n: 'Kärcher jaune — Metha de la Rotte', s: 'HD 10/25 S · réf. 1.286-101.0 · n° série 051302 · 1000 l/h · 250 bar', l: ['4.114-027.0', '2.113-009.0', '4.112-011.0', '4.112-000.0', '4.118-005.0', '4.118-008.0', '6.110-032.0', '4.111-031.0', '4.111-037.0', '2.880-001.0', 'furet-fixe', 'furet-rotative'] },
+    { n: 'Kärcher — Arraincourt Biogaz', s: 'HD 10/25-4 S · réf. 1.286-913.0 · n° série 027212 · 2022 · 1000 l/h · 250 bar · buse 047', l: ['4.114-027.0', '2.113-009.0', '4.112-011.0', '4.112-000.0', '4.118-005.0', '4.118-008.0', '6.110-032.0', '4.111-037.0', '2.880-001.0', 'furet-fixe', 'furet-rotative'] },
+    { n: 'Kärcher — Aire de lavage Biogaz', s: 'HDS 8/18-4 MX (eau chaude) · réf. 1.077-910.0 · n° série 010583 · 2017 · 800 l/h · 180 bar · buse 043', l: ['4.118-008.0', '2.113-008.0', '4.112-000.0', '4.118-005.0', '2.880-001.0', '4.112-011.0'] },
+    { n: 'Kärcher - fumière', s: '', l: [] },
     { n: 'Kärcher — Aire de lavage Biogaz (2022)', s: 'HDS 8/18-4 MX (eau chaude) · réf. 1.077-910.0 · n° série 022482 · 2022 · 800 l/h · 180 bar · buse 043 (2.002-053.0)', l: [] }
   ];
 
@@ -122,9 +123,21 @@
 
       Promise.all([PM.DB.get(CLE_ETAT), PM.DB.get(CLE_PHOTOS)]).then(function (r) {
         E = r[0] && Array.isArray(r[0].m) ? r[0] : { vue: 'f', lock: true, per: false, m: JSON.parse(JSON.stringify(MACHINES_DEFAUT)) };
+        // v2 (08/12/2026) : pièces d'Alex sur les fiches encore vides + fiche « fumière »
+        if (!E.v2) {
+          MACHINES_DEFAUT.forEach(function (d) {
+            var m = E.m.filter(function (x) { return x.n === d.n; })[0];
+            if (m) { if (!(m.l || []).length) m.l = d.l.slice(); }
+            else if (d.n === 'Kärcher - fumière') {
+              var libre4 = E.m.filter(function (x) { return /^Kärcher \d+$/.test(x.n) && !x.s && !(x.l || []).length; })[0];
+              if (libre4) libre4.n = d.n; else E.m.push({ n: d.n, s: '', l: [] });
+            }
+          });
+          E.v2 = true; sauver();
+        }
         // ajout de l'HDS 8/18-4 MX n° 022482 sur les appareils déjà remplis (place libre « Kärcher 4 » sinon en fin de liste)
         if (!E.m.some(function (m) { return /022482/.test(m.s || ''); })) {
-          var nv = { n: 'Kärcher — Aire de lavage Biogaz (2022)', s: MACHINES_DEFAUT[3].s, l: [] };
+          var nv = { n: 'Kärcher — Aire de lavage Biogaz (2022)', s: MACHINES_DEFAUT[4].s, l: [] };
           var libre = E.m.filter(function (m) { return /^Kärcher \d+$/.test(m.n) && !m.s && !(m.l || []).length; })[0];
           if (libre) { libre.n = nv.n; libre.s = nv.s; } else E.m.push(nv);
           sauver();
