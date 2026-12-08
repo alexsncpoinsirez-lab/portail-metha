@@ -68,6 +68,10 @@
     '.kv-alloc span{font-size:13px;color:var(--texte-2)}' +
     '.kv-fiche .kv-grid{padding:12px}' +
     '.kv-fc{display:flex;flex-direction:column;gap:6px}' +
+    '.kv-imp{background:var(--surface);border:2px solid #ffe600;border-radius:14px;padding:12px;margin-bottom:14px;font-size:14px}' +
+    '.kv-imp p{margin:0 0 8px}' +
+    '.kv-imp textarea{width:100%;height:90px;border-radius:10px;border:1px solid var(--bord);background:var(--surface-2);color:var(--texte);padding:8px;font:12px monospace}' +
+    '.kv-imp-act{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--texte-2)}' +
     '.kv-vide{padding:14px 12px;color:var(--texte-2);font-size:14px;margin:0}' +
     '@media print{' +
     ' @page{size:A4;margin:10mm}' +
@@ -92,7 +96,7 @@
       if (!document.getElementById('kv-css')) {
         var st = document.createElement('style'); st.id = 'kv-css'; st.textContent = CSS; document.head.appendChild(st);
       }
-      var E = null, photos = {}, cible = null;
+      var E = null, photos = {}, cible = null, imp = false;
       var racine = document.createElement('div');
       vue.appendChild(racine);
       racine.innerHTML = '<p class="kv-aide">Chargement…</p>';
@@ -131,7 +135,12 @@
           '<button type="button" data-vue="v" class="' + (E.vue === 'v' ? 'on' : '') + '">Vignettes</button>' +
           (E.vue === 'v' ? '<button type="button" data-act="per">' + (E.per ? '1 vignette par référence' : '1 vignette par pièce') + '</button>' : '') +
           '<button type="button" data-act="lock" class="' + (E.lock ? '' : 'on') + '">' + (E.lock ? 'Déverrouiller' : 'Verrouiller') + '</button>' +
-          '<button type="button" data-act="print">Imprimer</button></div>';
+          '<button type="button" data-act="print">Imprimer</button>' +
+          '<button type="button" data-act="imp" class="' + (imp ? 'on' : '') + '">Importer</button></div>';
+        if (imp) h += '<div class="kv-imp kv-np"><p><b>Reprendre ce que tu as saisi dans la page de vignettes</b><br>' +
+          '1. Dans la page de vignettes : bouton « Exporter vers le portail » → « Copier le code ».<br>2. Colle le code ici puis touche « Importer ».</p>' +
+          '<textarea id="kvImpTxt" placeholder="KARCHER1:{…}"></textarea>' +
+          '<div class="kv-imp-act"><button class="kv-btn" type="button" data-act="impgo">Importer</button><span>Remplace les noms, infos et pièces des fiches, et ajoute les photos.</span></div></div>';
         h += '<p class="kv-aide kv-np">' + (E.lock
           ? 'Verrouillé : rien ne peut être retiré par erreur. Touche « Déverrouiller » pour associer des pièces, ajouter ou retirer des photos.'
           : 'Déverrouillé : chaque retrait demande une 2e touche de confirmation. Pense à reverrouiller quand tu as fini.') + '</p>';
@@ -162,6 +171,27 @@
           }).join('');
         }
         racine.innerHTML = h;
+      }
+
+      function importer() {
+        var txt = (document.getElementById('kvImpTxt') || {}).value || '';
+        txt = txt.trim().replace(/^KARCHER1:/, '');
+        var d;
+        try { d = JSON.parse(txt); } catch (e) { PM.toast('Code non reconnu : recopie-le en entier depuis la page de vignettes.', 5000); return; }
+        if (!d || !Array.isArray(d.m)) { PM.toast('Code incomplet.', 4000); return; }
+        d.m.forEach(function (m, i) {
+          if (!m) return;
+          if (!E.m[i]) E.m[i] = { n: 'Kärcher ' + (i + 1), s: '', l: [] };
+          if (m.n) E.m[i].n = String(m.n);
+          if (typeof m.s === 'string') E.m[i].s = m.s;
+          if (Array.isArray(m.l)) E.m[i].l = m.l.filter(function (r) { return !!piece(r); });
+        });
+        var np = 0;
+        if (d.p && typeof d.p === 'object') Object.keys(d.p).forEach(function (r) {
+          if (piece(r) && /^data:image\//.test(d.p[r])) { photos[r] = d.p[r]; np++; }
+        });
+        sauver(); sauverPhotos(); imp = false; E.vue = 'f'; dessiner();
+        PM.toast('✓ Import terminé : ' + d.m.length + ' fiches, ' + np + ' photo(s).', 5000);
       }
 
       function armer(b) {
@@ -201,6 +231,8 @@
           var a = b.getAttribute('data-act');
           if (a === 'lock') { E.lock = !E.lock; sauver(); dessiner(); }
           else if (a === 'per') { E.per = !E.per; sauver(); dessiner(); }
+          else if (a === 'imp') { imp = !imp; dessiner(); }
+          else if (a === 'impgo') { if (!armer(b)) return; importer(); }
           else if (a === 'print') { try { window.print(); } catch (er) { PM.toast('Impression indisponible ici'); } }
           return;
         }
