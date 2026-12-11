@@ -9,6 +9,9 @@
   var PM = window.PM, el = PM.el;
 
   // Couleurs des colonnes : les 4 premières = À faire / En cours / En attente / Terminé
+  // Priorité = bandeau de couleur sur la carte ('' = pas de couleur)
+  var PRIORITES = [['', 'Aucune', ''], ['rouge', 'Rouge', '#ef4444'], ['orange', 'Orange', '#f97316'], ['jaune', 'Jaune', '#eab308'], ['bleu', 'Bleu', '#3b82f6']];
+  function prioCouleur(p) { var x = PRIORITES.filter(function (q) { return q[0] === p; })[0]; return x ? x[2] : ''; }
   var PALETTE = ['#3b82f6', '#f59e0b', '#8b5cf6', '#22c55e', '#ec4899', '#14b8a6', '#f97316', '#64748b'];
 
   /* ---------- outils ---------- */
@@ -111,8 +114,11 @@
     function site(id) { return sites.filter(function (s) { return s.id === id; })[0]; }
     (attente || []).forEach(function (a) {
       var t, s, o, i;
-      if (a.type === 'taches.creer') { if (!taches.some(function (x) { return x.id === a.tache.id; })) taches.push(Object.assign({}, a.tache, { enAttente: true })); }
-      else if (a.type === 'taches.modifier') { t = taches.filter(function (x) { return x.id === a.tacheId; })[0]; if (t) { Object.assign(t, a.patch); t.enAttente = true; } }
+      if (a.type === 'taches.creer') { if (!taches.some(function (x) { return x.id === a.tache.id; })) taches.push(Object.assign({}, a.tache, { enAttente: true, executeLe: a.date })); }
+      else if (a.type === 'taches.modifier') {
+        t = taches.filter(function (x) { return x.id === a.tacheId; })[0];
+        if (t) { if (a.patch && 'status' in a.patch && a.patch.status !== t.status) t.executeLe = a.date; Object.assign(t, a.patch); t.enAttente = true; }
+      }
       else if (a.type === 'taches.supprimer') { taches = taches.filter(function (x) { return x.id !== a.tacheId; }); photos = photos.filter(function (p) { return p.taskId !== a.tacheId; }); }
       else if (a.type === 'statut.creer') { if (!statuts.some(function (x) { return x.id === a.statutId && x.siteId === a.siteId; })) statuts.push({ id: a.statutId, siteId: a.siteId, label: a.libelle, enAttente: true }); }
       else if (a.type === 'statut.renommer') { s = statuts.filter(function (x) { return x.id === a.statutId && x.siteId === a.siteId; })[0]; if (s) s.label = a.libelle; }
@@ -138,7 +144,16 @@
     });
     operateurs.sort(function (a, b) { return a.name.localeCompare(b.name, 'fr'); });
     sites.sort(function (a, b) { return (a.createdAt || '').localeCompare(b.createdAt || ''); });
-    return { sites: sites, statuts: statuts, taches: taches, operateurs: operateurs, photos: photos };
+    // historique : celui du serveur + les saisies pas encore envoyées (⏳)
+    var historique = (T.historique || []).slice();
+    (attente || []).forEach(function (a) {
+      var lib = { 'taches.creer': 'Création', 'taches.supprimer': 'Suppression', 'photo.ajouter': 'Photo ajoutée', 'photo.supprimer': 'Photo supprimée' }[a.type];
+      var tid = a.tacheId || (a.tache && a.tache.id) || '';
+      if (a.type === 'taches.modifier') lib = a.patch && 'status' in a.patch ? 'Déplacement' : 'Modification';
+      if (a.type === 'photo.supprimer') { var ph = (T.photos || []).filter(function (p) { return p.id === a.photoId; })[0]; tid = ph ? ph.taskId : ''; }
+      if (lib && tid) historique.push({ date: a.date, qui: a.agent || '', action: lib, detail: '', tacheId: tid, attente: true });
+    });
+    return { sites: sites, statuts: statuts, taches: taches, operateurs: operateurs, photos: photos, historique: historique };
   }
 
   /* ---------- démonstration (serveur pas encore réglé) ---------- */
@@ -242,10 +257,10 @@
       /* ---------- saisie : file d'attente + affichage immédiat ---------- */
       function saisir(payload, avecPhoto) {
         payload.id = PM.uid();
-        payload.agent = PM.Prefs.get('agent', '');
+        payload.agent = PM.Prefs.get('agent', '') || PM.Prefs.get('tp_moi', '');   // pour l'historique (qui a fait quoi)
         payload.date = new Date().toISOString();
         attente.push(payload);
-        if (modeDemo) { T = calculer(T, attente); T.photos.forEach(function (p) { delete p.enAttente; }); attente = []; }
+        if (modeDemo) { T = calculer(T, attente); T.photos.forEach(function (p) { delete p.enAttente; }); (T.historique || []).forEach(function (h) { delete h.attente; }); attente = []; }
         else {
           PM.DB.set(K.attente, attente);
           var envoi = Object.assign({}, payload); delete envoi.apercu; // l'aperçu reste sur le téléphone, seule la photo part
@@ -264,6 +279,27 @@
       function colonnes(siteId) { return D.statuts.filter(function (s) { return s.siteId === siteId; }); }
       function couleur(siteId, statutId) { var i = colonnes(siteId).map(function (s) { return s.id; }).indexOf(statutId); return PALETTE[(i < 0 ? 7 : i) % PALETTE.length]; }
       function statut(siteId, id) { return colonnes(siteId).filter(function (s) { return s.id === id; })[0]; }
+      // Date d'arrivée dans la colonne « terminé » : saisie locale, sinon historique du serveur, sinon dernière modification
+      function dateExecution(t) { return t.executeLe || t.updatedAt || ''; }
+      function historiqueDe(id) {
+        return (D.historique || []).filter(function (h) { return h.tacheId === id; })
+          .sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
+      }
+      function fmtHeure(iso) {
+        var d = new Date(iso);
+        if (isNaN(d)) return String(iso || '');
+        return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      }
+      function blocHistorique(id) {
+        var l = historiqueDe(id);
+        var corps = l.length ? el('div', { class: 'tp-histo' }, l.map(function (h) {
+          return el('div', { class: 'tp-histo-ligne' + (h.attente ? ' attente' : '') }, [
+            el('div', { class: 'tp-histo-tete' }, [el('b', {}, [h.qui || 'inconnu']), ' · ' + h.action + (h.attente ? ' ⏳' : ''), el('span', { class: 'tp-histo-date' }, [fmtHeure(h.date)])]),
+            h.detail ? el('div', { class: 'tp-histo-detail' }, [h.detail]) : null
+          ]);
+        })) : el('p', { class: 'petit' }, ['Aucune opération enregistrée pour l’instant (le suivi a commencé le 16/11/2026).']);
+        return el('details', { class: 'tp-histo-boite' }, [el('summary', {}, ['🕘 Historique' + (l.length ? ' (' + l.length + ')' : '')]), corps]);
+      }
       function tachesDe(siteId) { return D.taches.filter(function (t) { return t.siteId === siteId; }); }
       function photosDe(tacheId) { return D.photos.filter(function (p) { return p.taskId === tacheId; }).sort(function (a, b) { return (a.addedAt || '').localeCompare(b.addedAt || ''); }); }
       function nomsOperateurs(plus) {
@@ -373,12 +409,15 @@
       }
 
       function carte(t, site, s) {
-        var e = echeance(t, s), nb = photosDe(t.id).length;
+        var fini = estTermine(s), e = fini ? null : echeance(t, s), nb = photosDe(t.id).length, exe = fini ? dateExecution(t) : '';
+        var pc = prioCouleur(t.priority);
         return el('button', { type: 'button', class: 'tp-carte' + (t.enAttente ? ' attente' : ''), onclick: function () { ouvrirTache(t); } }, [
-          el('div', { class: 'tp-titre' }, [t.title + (t.enAttente ? ' ⏳' : '')]),
+          el('div', { class: 'tp-titre' }, [pc ? el('span', { class: 'tp-prio-point', style: '--pc:' + pc, title: 'Priorité ' + t.priority, 'aria-label': 'Priorité ' + t.priority }) : null,
+            t.title + (t.enAttente ? ' ⏳' : '')]),
           t.description ? el('div', { class: 'tp-desc' }, [t.description]) : null,
           el('div', { class: 'tp-pied' }, [
-            t.requestedAt ? el('span', { class: 'tp-demande', title: 'Date de la demande' }, ['Demandé ' + fmtCourt(t.requestedAt)]) : null,
+            fini ? el('span', { class: 'tp-fait', title: 'Date d’exécution' }, ['✓ Exécutée' + (exe ? ' le ' + fmtCourt(exe) : '')]) : null,
+            !fini && t.requestedAt ? el('span', { class: 'tp-demande', title: 'Date de la demande' }, ['Demandé ' + fmtCourt(t.requestedAt)]) : null,
             e ? el('span', { class: 'tp-due ' + e.cls, title: 'Échéance' }, [(e.cls === 'retard' ? '⚠ ' : '→ ') + e.texte]) : null,
             nb ? el('span', { class: 'tp-badge' }, ['📷 ' + nb]) : null,
             t.requester ? el('span', { class: 'tp-badge', title: 'Demandé par ' + t.requester }, ['← ' + initiales(t.requester)]) : null,
@@ -395,7 +434,18 @@
         var siteId = nouvelle ? defauts.siteId : t0.siteId;
         var site = D.sites.filter(function (x) { return x.id === siteId; })[0] || {};
         var cols = colonnes(siteId);
-        var v = nouvelle ? { title: '', description: '', status: defauts.status || (cols[0] || {}).id, assignees: [], requester: '', dueDate: '', requestedAt: aujourdhui() } : t0;
+        var v = nouvelle ? { title: '', description: '', status: defauts.status || (cols[0] || {}).id, assignees: [], requester: '', dueDate: '', priority: '', requestedAt: aujourdhui() } : t0;
+        var prioChoisie = v.priority || '';
+        var choixPrio = el('div', { class: 'tp-choix tp-prios' });
+        function dessinerPrio() {
+          choixPrio.innerHTML = '';
+          PRIORITES.forEach(function (q) {
+            choixPrio.appendChild(el('button', { type: 'button', class: 'st-chip tp-prio-chip' + (q[0] === prioChoisie ? ' actif' : ''), title: q[1], 'aria-label': 'Priorité ' + q[1],
+              style: q[2] ? '--pc:' + q[2] : '', onclick: function () { prioChoisie = q[0]; dessinerPrio(); } },
+              [q[2] ? el('span', { class: 'tp-prio-rond' }) : el('span', { class: 'tp-prio-rond vide' }), q[1]]));
+          });
+        }
+        dessinerPrio();
         var titre = el('input', { type: 'text', value: v.title, placeholder: 'Ex. Contrôler la pression du digesteur', autocomplete: 'off' });
         var desc = el('textarea', { rows: '3', placeholder: 'Détails, contexte, consignes…' }); desc.value = v.description || '';
         var statutChoisi = v.status;
@@ -446,18 +496,21 @@
         var fermer = modale(nouvelle ? 'Nouvelle tâche' : 'Modifier la tâche', site.name, [
           el('div', { class: 'champ' }, [el('label', {}, ['Titre']), titre]),
           el('div', { class: 'champ' }, [el('label', {}, ['Description (optionnel)']), desc]),
+          el('div', { class: 'champ' }, [el('label', {}, ['Priorité (pastille de couleur)']), choixPrio]),
           el('div', { class: 'champ' }, [el('label', {}, ['Colonne']), choixStatut]),
           el('div', { class: 'champ' }, [el('label', {}, ['Exécutant(s)']), choixExec]),
           el('div', { class: 'nh3-2col' }, [
             el('div', { class: 'champ' }, [el('label', {}, ['Demandeur']), demandeur]),
             el('div', { class: 'champ' }, [el('label', {}, ['Date de la demande']), el('div', { class: 'tp-lecture' }, [fmtDate(v.requestedAt)])])]),
           el('div', { class: 'champ' }, [el('label', {}, ['Échéance (optionnel)']), due]),
+          !nouvelle && estTermine(statut(siteId, v.status)) ? el('div', { class: 'champ' }, [el('label', {}, ['Date d’exécution']), el('div', { class: 'tp-lecture' }, [dateExecution(v) ? fmtDate(jourIso(dateExecution(v))) : 'inconnue (terminée avant le suivi)'])]) : null,
           el('div', { class: 'champ' }, [el('label', {}, ['Photos']), zonePhotos]),
+          nouvelle ? null : blocHistorique(t0.id),
           msg,
           el('button', { class: 'btn-principal', type: 'button', onclick: function () {
             var ti = titre.value.trim();
             if (!ti) { msg.textContent = 'Indique un titre.'; msg.hidden = false; titre.focus(); return; }
-            var patch = { title: ti, description: desc.value.trim(), status: statutChoisi, assignees: assignes, requester: demandeur.value, dueDate: due.value };
+            var patch = { title: ti, description: desc.value.trim(), status: statutChoisi, assignees: assignes, requester: demandeur.value, dueDate: due.value, priority: prioChoisie };
             fermer();
             if (nouvelle) {
               saisir({ type: 'taches.creer', tache: Object.assign({ id: PM.uid(), siteId: siteId, siteName: site.name || '', requestedAt: aujourdhui() }, patch) });

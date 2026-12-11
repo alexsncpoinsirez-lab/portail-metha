@@ -1205,6 +1205,12 @@ body.futur[data-site="taches"] .btn-second.actif, body.futur[data-site="taches"]
 .tp-carte:active { transform: scale(.985); }
 .tp-carte.attente { opacity: .72; }
 .tp-titre { font-weight: 750; font-size: 14px; line-height: 1.3; }
+/* Priorité : pastille de couleur devant le titre */
+.tp-prio-point { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--pc); margin-right: 6px; vertical-align: 1px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--pc) 25%, transparent); }
+.tp-prios .st-chip { display: inline-flex; align-items: center; gap: 6px; }
+.tp-prio-rond { width: 14px; height: 14px; border-radius: 50%; background: var(--pc); display: inline-block; flex: 0 0 auto; }
+.tp-prio-rond.vide { background: transparent; border: 2px dashed var(--texte-2); width: 10px; height: 10px; }
+.st-chip.tp-prio-chip.actif { border-color: var(--pc, var(--accent)); box-shadow: 0 0 0 2px var(--pc, var(--accent)) inset; }
 .tp-desc { font-size: 12.5px; color: var(--texte-2); margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
 .tp-pied { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 .tp-espace { flex: 1; }
