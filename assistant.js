@@ -21,8 +21,14 @@
 
   window.MODULES.assistant = {
     afficher: function (vue, ctx) {
-      var CLE_CONV = 'assistant_conv_' + ctx.site.id;
-      var conv = []; // { q, r, refs, erreur, enCours }
+      var CLE_CONV = 'assistant_conv_' + ctx.site.id;          // ancienne conversation unique (avant le 19/12)
+      var CLE_SESS = 'assistant_sessions_' + ctx.site.id;      // 19/12 : une conversation par ouverture, anciennes listées à gauche
+      var sessions = [];                                        // [{ id, debut, conv }] la plus récente en premier
+      function nouvelleSession() { return { id: PM.uid(), debut: new Date().toISOString(), conv: [] }; }
+      var courante = nouvelleSession();
+      var conv = courante.conv; // { q, r, refs, erreur, enCours }
+      var defiler = false;      // descendre vers la dernière réponse (seulement après une question, jamais à l'ouverture)
+      var histoOuvert = PM.Prefs.get('assistant_histo_ouvert', false);
       var tous = PM.Prefs.get('assistant_tous_' + ctx.site.id, false);
       var parler = PM.Prefs.get('assistant_voix', false);
       var enCours = false;
@@ -32,13 +38,40 @@
       var boucle = mainsLibres, etatVoix = mainsLibres ? 'ecoute' : '', recoML = null, ecran = location.hash;
       function actif() { return location.hash === ecran && document.body.contains(vue); }
 
-      PM.DB.get(CLE_CONV).then(function (c) {
-        if (Array.isArray(c)) conv = c.filter(function (x) { return !x.enCours; }).slice(-20);
+      Promise.all([PM.DB.get(CLE_SESS), PM.DB.get(CLE_CONV)]).then(function (r) {
+        sessions = Array.isArray(r[0]) ? r[0] : [];
+        // reprise de l'ancienne conversation unique : elle devient la première de l'historique
+        if (!sessions.length && Array.isArray(r[1]) && r[1].length) {
+          var anc = r[1].filter(function (x) { return !x.enCours; });
+          sessions.push({ id: PM.uid(), debut: (anc[0] && anc[0].date) || new Date().toISOString(), conv: anc });
+          PM.DB.set(CLE_SESS, sessions);
+        }
         afficher();
+        window.scrollTo(0, 0);
         if (mainsLibres) setTimeout(function () { if (actif() && boucle) ecouterML(); }, 350);
       });
 
-      function sauver() { PM.DB.set(CLE_CONV, conv.filter(function (x) { return !x.enCours; }).slice(-20)); }
+      function sauver() {
+        if (!courante.conv.length) return;
+        if (sessions.indexOf(courante) < 0) sessions.unshift(courante);
+        courante.maj = new Date().toISOString();
+        sessions = sessions.slice(0, 30);
+        PM.DB.set(CLE_SESS, sessions.map(function (s) {
+          return { id: s.id, debut: s.debut, maj: s.maj, conv: s.conv.filter(function (x) { return !x.enCours; }).slice(-20) };
+        }));
+      }
+      function ouvrirSession(s) {
+        if (enCours) return;
+        try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+        courante = s || nouvelleSession(); conv = courante.conv;
+        if (window.innerWidth < 700) histoOuvert = false;
+        afficher(); window.scrollTo(0, 0);
+      }
+      function libelleSession(s) {
+        var d = new Date(s.maj || s.debut), auj = new Date(), hier = new Date(Date.now() - 86400000);
+        var j = d.toDateString() === auj.toDateString() ? 'Aujourd’hui' : d.toDateString() === hier.toDateString() ? 'Hier' : d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+        return j + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      }
 
       function lireAVoixHaute(t, puis) {
         var fini = false;
@@ -133,8 +166,20 @@
 
       function afficher() {
         vue.innerHTML = '';
+        var cadre = el('div', { class: 'as-cadre' + (histoOuvert ? ' histo-ouvert' : '') });
+        vue.appendChild(cadre);
+        // historique des conversations (à gauche, en petit)
+        var histo = el('aside', { class: 'as-histo' }, [
+          el('button', { type: 'button', class: 'as-histo-bascule', 'aria-label': 'Anciennes conversations', onclick: function () { histoOuvert = !histoOuvert; PM.Prefs.set('assistant_histo_ouvert', histoOuvert); afficher(); } }, [histoOuvert ? '‹' : '☰']),
+          histoOuvert ? el('button', { type: 'button', class: 'as-histo-item nouvelle' + (!courante.conv.length ? ' active' : ''), onclick: function () { ouvrirSession(null); } }, ['＋ Nouvelle']) : null
+        ].concat(histoOuvert ? sessions.map(function (s) {
+          var q = (s.conv[0] && s.conv[0].q) || '…';
+          return el('button', { type: 'button', class: 'as-histo-item' + (s === courante ? ' active' : ''), onclick: function () { ouvrirSession(s); } }, [
+            el('small', {}, [libelleSession(s)]), el('span', {}, [q])]);
+        }) : []));
+        cadre.appendChild(histo);
         var racine = el('div', { class: 'assistant' });
-        vue.appendChild(racine);
+        cadre.appendChild(racine);
         if (!ctx.apiUrl) {
           racine.appendChild(el('div', { class: 'bandeau', style: 'border-color:var(--attente)' }, [
             el('b', {}, ['Serveur non réglé. ']), el('span', { class: 'petit' }, ['Renseigne le serveur du site dans ']), el('a', { href: '#reglages' }, ['Réglages']), '.']));
@@ -142,8 +187,8 @@
         // options
         var optTous = el('label', { class: 'as-option' }, [el('input', { type: 'checkbox', checked: tous ? 'checked' : null, onchange: function (e) { tous = e.target.checked; PM.Prefs.set('assistant_tous_' + ctx.site.id, tous); } }), ' Les deux sites']);
         var optVoix = 'speechSynthesis' in window ? el('label', { class: 'as-option' }, [el('input', { type: 'checkbox', checked: parler ? 'checked' : null, onchange: function (e) { parler = e.target.checked; PM.Prefs.set('assistant_voix', parler); if (!parler && window.speechSynthesis) speechSynthesis.cancel(); } }), ' Lire les réponses']) : null;
-        racine.appendChild(el('div', { class: 'as-options' }, [optTous, optVoix,
-          conv.length ? el('button', { type: 'button', class: 'as-lien', onclick: function () { conv = []; sauver(); if (window.speechSynthesis) speechSynthesis.cancel(); afficher(); } }, ['Nouvelle conversation']) : null]));
+        if (!mainsLibres) racine.appendChild(el('div', { class: 'as-options' }, [optTous, optVoix,
+          conv.length ? el('button', { type: 'button', class: 'as-lien', onclick: function () { ouvrirSession(null); } }, ['Nouvelle conversation']) : null]));
 
         if (mainsLibres) {
           racine.appendChild(el('div', { class: 'as-voix' }, [
@@ -158,7 +203,7 @@
 
         var fil = el('div', { class: 'as-fil' });
         racine.appendChild(fil);
-        if (!conv.length) {
+        if (!conv.length && !mainsLibres) {
           fil.appendChild(el('div', { class: 'as-accueil' }, [
             el('div', { class: 'as-titre' }, ['Pose ta question sur les interventions']),
             el('p', { class: 'petit' }, ['L’assistant répond à partir du carnet d’interventions' + (tous ? ' des deux sites' : ' de ' + ctx.site.nom) + ' et cite les interventions utilisées. Pour une panne, décris les symptômes : il rappelle ce qui a déjà été fait et propose des pistes.']),
@@ -234,7 +279,7 @@
         var bouton = el('button', { type: 'button', class: 'as-envoyer', disabled: enCours ? 'disabled' : null, onclick: envoyer, 'aria-label': 'Envoyer' }, ['➤']);
         racine.appendChild(el('div', { class: 'as-saisie' }, [champ, micro, bouton]));
         var dernier = fil.lastElementChild;
-        if (dernier && conv.length) dernier.scrollIntoView({ block: 'start' });
+        if (defiler && dernier && conv.length) { defiler = false; dernier.scrollIntoView({ block: 'start' }); }
         if (mainsLibres) majVoix();
       }
 
@@ -245,7 +290,8 @@
         if (window.speechSynthesis) speechSynthesis.cancel();
         var x = { q: q, enCours: true };
         var historique = conv.filter(function (c) { return c.r && !c.erreur; }).slice(-3).map(function (c) { return { q: c.q, r: c.r }; });
-        conv.push(x); enCours = true; if (mainsLibres) etatVoix = 'reflexion'; afficher();
+        x.date = new Date().toISOString();
+        conv.push(x); enCours = true; defiler = true; if (mainsLibres) etatVoix = 'reflexion'; afficher();
         var agent = PM.Prefs.get('agent', '') || PM.Prefs.get('tp_moi', '');
         // mode vocal : si la réponse tarde, on le dit tout de suite (le silence paraît plus long)
         if (mainsLibres && parler) setTimeout(function () { if (x.enCours && actif()) lireAVoixHaute('Je regarde.'); }, 1500);
@@ -262,7 +308,7 @@
           if (/Action inconnue/.test(x.erreur)) x.erreur = 'Le serveur du site n’a pas encore l’assistant : coller le COMPLET à jour et faire une nouvelle version.';
           if (mainsLibres) aLire = 'Désolé, je n’ai pas pu répondre. ' + (e && e.message || '');
         }).then(function () {
-          delete x.enCours; enCours = false; if (etatVoix === 'reflexion') etatVoix = ''; sauver(); afficher();
+          delete x.enCours; enCours = false; defiler = true; if (etatVoix === 'reflexion') etatVoix = ''; sauver(); afficher();
           if (aLire && (parler || mainsLibres)) parlerPuisEcouter(aLire);
         });
       }
