@@ -13,6 +13,25 @@
   var EXEMPLE = '« Tâche pour Mathieu et Lucas à la Rotte : vidanger le compresseur, pour vendredi, priorité rouge »';
 
   function fmtJour(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? m[3] + '/' + m[2] : ''; }
+  function redimensionner(fichier, tailleMax, qualite) {
+    return new Promise(function (ok, ko) {
+      var lecteur = new FileReader();
+      lecteur.onload = function (e) {
+        var img = new Image();
+        img.onload = function () {
+          var r = Math.min(1, tailleMax / Math.max(img.width, img.height));
+          var c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * r)); c.height = Math.max(1, Math.round(img.height * r));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          ok(c.toDataURL('image/jpeg', qualite || 0.82));
+        };
+        img.onerror = function () { ko(new Error('Image invalide.')); };
+        img.src = e.target.result;
+      };
+      lecteur.onerror = function () { ko(new Error('Lecture impossible.')); };
+      lecteur.readAsDataURL(fichier);
+    });
+  }
   function vibrer(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
 
   window.MODULES = window.MODULES || {};
@@ -22,6 +41,7 @@
       var texte = '';             // phrase en cours
       var avant = '';             // dictée précédente quand l'IA a posé une question
       var resultat = null, message = '', reco = null, annule = false;
+      var photos = {};            // tacheId → [{ data, etat: 'envoi' | 'ok' | 'erreur' }]
       var ecran = location.hash;
 
       function actif() { return location.hash === ecran && document.body.contains(vue); }
@@ -64,11 +84,42 @@
           if (!actif()) return;
           if (!j || !j.ok) throw new Error(j && j.erreur || 'Réponse inattendue du serveur.');
           if (j.question) { avant = phrase; etat = 'question'; message = j.question; texte = ''; afficher(); setTimeout(function () { if (actif() && etat === 'question') ecouter(); }, 600); return; }
-          avant = ''; resultat = j; etat = 'fait'; texte = ''; annule = false; vibrer([60, 60, 60]); afficher();
+          avant = ''; resultat = j; photos = {}; etat = 'fait'; texte = ''; annule = false; vibrer([60, 60, 60]); afficher();
         })['catch'](function (e) {
           if (!actif()) return;
           etat = 'erreur'; message = (e && e.message) || 'Envoi impossible.'; texte = phrase; avant = ''; afficher();
         });
+      }
+
+      /* ---------- photos sur une tâche qui vient d'être créée ---------- */
+      function ajouterPhotos(t, camera) {
+        var attrs = { type: 'file', accept: 'image/*', style: 'position:fixed;left:-9999px;top:0;opacity:0' };
+        if (camera) attrs.capture = 'environment'; else attrs.multiple = 'multiple';
+        var f = el('input', attrs);
+        document.body.appendChild(f);
+        f.addEventListener('change', function () {
+          var fichiers = Array.prototype.slice.call(f.files || []).slice(0, 8); f.remove();
+          if (!fichiers.length) return;
+          fichiers.reduce(function (suite, fichier) {
+            return suite.then(function () {
+              return redimensionner(fichier, 1600, 0.82).then(function (data) {
+                var ph = { data: data, etat: 'envoi', photoId: PM.uid(), nom: (fichier.name || 'photo.jpg').replace(/[^\w.\-]+/g, '_') };
+                (photos[t.id] = photos[t.id] || []).push(ph); afficher();
+                return envoyerPhoto(t, ph);
+              });
+            });
+          }, Promise.resolve())['catch'](function () { PM.toast('Impossible de lire cette photo.'); });
+        });
+        f.click();
+      }
+      function envoyerPhoto(t, ph) {
+        ph.etat = 'envoi'; afficher();
+        var item = { id: PM.uid(), type: 'photo.ajouter', photoId: ph.photoId, tacheId: t.id, photo: ph.data.split(',')[1] || '', nomFichier: ph.nom,
+          agent: PM.Prefs.get('agent', '') || 'Dictée', date: new Date().toISOString() };
+        return PM.Api.appeler(ctx.apiUrl, { action: 'enregistrer', cle: ctx.cle, items: [item] }, 90000).then(function (j) {
+          if (!j || !j.ok || (j.rejets || []).length || (j.restants || []).length) throw new Error('refusée');
+          ph.etat = 'ok'; vibrer(40); afficher();
+        })['catch'](function () { ph.etat = 'erreur'; afficher(); });
       }
 
       function annuler() {
@@ -118,7 +169,21 @@
           (resultat.taches || []).forEach(function (t) {
             var details = [t.equipe, (t.executants || []).join(', ') || 'sans exécutant', t.echeance ? 'pour le ' + fmtJour(t.echeance) : '', t.priorite ? 'priorité ' + t.priorite : '']
               .filter(Boolean).join(' · ');
-            liste.appendChild(el('div', { class: 'dc-tache' + (t.priorite ? ' p-' + t.priorite : '') }, [el('b', {}, ['✓ ' + t.titre]), el('span', {}, [details])]));
+            var lp = photos[t.id] || [];
+            var vignettes = lp.length ? el('div', { class: 'dc-photos' }, lp.map(function (ph) {
+              return el('div', { class: 'dc-vignette ' + ph.etat, onclick: ph.etat === 'erreur' ? function () { envoyerPhoto(t, ph); } : null }, [
+                el('img', { src: ph.data, alt: 'Photo' }),
+                el('span', {}, [ph.etat === 'ok' ? '✓' : ph.etat === 'envoi' ? '…' : '↻'])]);
+            })) : null;
+            var nbErr = lp.filter(function (ph) { return ph.etat === 'erreur'; }).length;
+            liste.appendChild(el('div', { class: 'dc-tache' + (t.priorite ? ' p-' + t.priorite : '') }, [
+              el('b', {}, ['✓ ' + t.titre]), el('span', {}, [details]),
+              vignettes,
+              nbErr ? el('span', { class: 'dc-erreur' }, ['Photo non envoyée : touche-la pour réessayer']) : null,
+              annule ? null : el('div', { class: 'dc-boutons-photo' }, [
+                el('button', { type: 'button', class: 'dc-photo', onclick: function () { ajouterPhotos(t, true); } }, ['📷 Photo']),
+                el('button', { type: 'button', class: 'dc-photo', onclick: function () { ajouterPhotos(t, false); } }, ['🖼 Galerie'])])
+            ]));
           });
           r.appendChild(liste);
           if (resultat.corrections) r.appendChild(el('p', { class: 'dc-aide' }, ['✎ ' + resultat.corrections]));

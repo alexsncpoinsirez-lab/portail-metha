@@ -1557,3 +1557,13 @@ body.futur .st-autreq { color: #d7a6f0; }
 .dc-actions { display: flex; gap: 10px; align-items: center; }
 .dc-actions .btn-principal { flex: 1; }
 .dc-lien { background: none; border: none; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; text-align: center; padding: 6px; }
+
+.dc-boutons-photo { display: flex; gap: 8px; margin-top: 8px; }
+.dc-photo { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--accent); background: transparent; color: var(--texte); font: inherit; font-size: 15px; cursor: pointer; }
+.dc-photos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.dc-vignette { position: relative; width: 64px; height: 64px; border-radius: 8px; overflow: hidden; }
+.dc-vignette img { width: 100%; height: 100%; object-fit: cover; }
+.dc-vignette span { position: absolute; right: 3px; bottom: 3px; background: rgba(0,0,0,.65); color: #fff; border-radius: 10px; font-size: 12px; padding: 0 6px; }
+.dc-vignette.envoi img { opacity: .55; }
+.dc-vignette.erreur { outline: 2px solid #dc2626; cursor: pointer; }
+.dc-erreur { color: #dc2626 !important; }
