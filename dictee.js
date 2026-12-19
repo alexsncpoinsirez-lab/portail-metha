@@ -32,6 +32,26 @@
       lecteur.readAsDataURL(fichier);
     });
   }
+  var JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  function jourParle(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); if (!m) return '';
+    var d = new Date(+m[1], +m[2] - 1, +m[3]);
+    return JOURS[d.getDay()] + ' ' + (+m[3] === 1 ? '1er' : +m[3]);
+  }
+  // Lit un texte à voix haute ; « puis » est appelé à la fin (ou tout de suite si la voix est coupée)
+  function dire(texte, puis) {
+    var fini = false;
+    function suite() { if (!fini) { fini = true; if (puis) puis(); } }
+    if (!PM.Prefs.get('dictee_voix', true) || !('speechSynthesis' in window) || !texte) { suite(); return; }
+    try {
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(texte);
+      u.lang = 'fr-FR'; u.rate = 1.08;
+      u.onend = suite; u.onerror = suite;
+      speechSynthesis.speak(u);
+      setTimeout(suite, 15000);   // sécurité si la voix ne signale pas sa fin
+    } catch (e) { suite(); }
+  }
   function vibrer(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
 
   window.MODULES = window.MODULES || {};
@@ -49,6 +69,7 @@
       function ecouter() {
         if (!Reco) { etat = 'erreur'; message = 'La dictée n’est pas disponible dans ce navigateur : écris la tâche ci-dessous.'; afficher(); return; }
         if (reco) return;
+        try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
         texte = ''; etat = 'ecoute'; message = ''; afficher();
         try {
           reco = new Reco(); reco.lang = 'fr-FR'; reco.interimResults = true; reco.continuous = false;
@@ -83,11 +104,17 @@
         PM.Api.appeler(ctx.apiUrl, { action: 'dictee', cle: ctx.cle, texte: phrase, agent: agent }, 90000).then(function (j) {
           if (!actif()) return;
           if (!j || !j.ok) throw new Error(j && j.erreur || 'Réponse inattendue du serveur.');
-          if (j.question) { avant = phrase; etat = 'question'; message = j.question; texte = ''; afficher(); setTimeout(function () { if (actif() && etat === 'question') ecouter(); }, 600); return; }
+          if (j.question) { avant = phrase; etat = 'question'; message = j.question; texte = ''; afficher(); dire(j.question, function () { setTimeout(function () { if (actif() && etat === 'question') ecouter(); }, 300); }); return; }
           avant = ''; resultat = j; photos = {}; etat = 'fait'; texte = ''; annule = false; vibrer([60, 60, 60]); afficher();
+          var ts = j.taches || [];
+          dire((ts.length > 1 ? ts.length + ' tâches créées. ' : 'Tâche créée. ') + ts.map(function (t) {
+            return [t.titre, (t.executants || []).length ? 'pour ' + t.executants.map(function (n) { return n.split(' ')[0]; }).join(' et ') : '',
+              t.equipe ? 'à ' + t.equipe : '', t.echeance ? 'échéance ' + jourParle(t.echeance) : '', t.priorite ? 'priorité ' + t.priorite : ''].filter(Boolean).join(', ');
+          }).join('. ') + (j.nouveauxOperateurs && j.nouveauxOperateurs.length ? '. J’ai ajouté ' + j.nouveauxOperateurs.join(' et ') + ' aux opérateurs.' : ''));
         })['catch'](function (e) {
           if (!actif()) return;
           etat = 'erreur'; message = (e && e.message) || 'Envoi impossible.'; texte = phrase; avant = ''; afficher();
+          dire('La tâche n’a pas été créée.');
         });
       }
 
@@ -195,6 +222,10 @@
           r.appendChild(el('a', { class: 'dc-lien', href: '#outil/taches' }, ['Voir le tableau des tâches →']));
         }
         if (etat === 'pret' && !texte && !resultat) r.appendChild(el('p', { class: 'dc-exemple' }, ['Exemple : ' + EXEMPLE]));
+        if ('speechSynthesis' in window) r.appendChild(el('label', { class: 'dc-option' }, [
+          el('input', { type: 'checkbox', checked: PM.Prefs.get('dictee_voix', true) ? 'checked' : null,
+            onchange: function (e) { PM.Prefs.set('dictee_voix', e.target.checked); if (!e.target.checked && window.speechSynthesis) speechSynthesis.cancel(); } }),
+          ' Réponse à voix haute']));
       }
 
       afficher();

@@ -1567,3 +1567,4 @@ body.futur .st-autreq { color: #d7a6f0; }
 .dc-vignette.envoi img { opacity: .55; }
 .dc-vignette.erreur { outline: 2px solid #dc2626; cursor: pointer; }
 .dc-erreur { color: #dc2626 !important; }
+.dc-option { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--texte-2); font-size: 14px; margin-top: 4px; }
