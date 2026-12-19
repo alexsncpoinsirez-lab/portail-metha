@@ -1009,7 +1009,8 @@
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__invitInstall = e; });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').then(function (reg) {
+      // l'appli « Agent » (dossier agent/) utilise le même service worker que le portail
+      navigator.serviceWorker.register(/\/agent\//.test(location.pathname) ? '../sw.js' : 'sw.js').then(function (reg) {
         // vérifie s'il y a une nouvelle version à chaque retour sur l'appli
         document.addEventListener('visibilitychange', function () { if (!document.hidden) reg.update()['catch'](function () {}); });
       })['catch'](function () {});
