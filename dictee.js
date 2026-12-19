@@ -52,6 +52,15 @@
       setTimeout(suite, 15000);   // sécurité si la voix ne signale pas sa fin
     } catch (e) { suite(); }
   }
+  // Dictée : la reconnaissance vocale entend souvent « route » pour « Rotte » (19/12/2026)
+  function corrigerNoms(t) {
+    return String(t || '')
+      .replace(/\b(m[ée]t(h)?a|m[ée]tal|m[ée]thane?)\s+(de\s+)?la\s+(route|rote|rotte|roque|rot|rhotte)\b/gi, 'Métha de la Rotte')
+      .replace(/\b(m[ée]tal|m[ée]ta)\s+laroque\b/gi, 'Métha de la Rotte')
+      .replace(/(^|\s)(à|a|sur|de|pour)\s+la\s+(route|rote|roque|rhotte)(?=[\s.,;:!?]|$)/gi, function (m, d, p) { return d + p + ' la Rotte'; })
+      .replace(/\b(la\s+)?(route|rote)\s+et\s+arraincourt\b/gi, 'la Rotte et Arraincourt')
+      .replace(/\barraincourt\s+et\s+(la\s+)?(route|rote)\b/gi, 'Arraincourt et la Rotte');
+  }
   function vibrer(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
 
   window.MODULES = window.MODULES || {};
@@ -96,7 +105,7 @@
       function arreter() { if (reco) { try { reco.stop(); } catch (e) {} } }
 
       function envoyer() {
-        var phrase = (avant ? avant + ' ' : '') + texte.trim();
+        var phrase = corrigerNoms((avant ? avant + ' ' : '') + texte.trim());
         if (!texte.trim()) return;
         if (!ctx.apiUrl || !ctx.cle) { etat = 'erreur'; message = 'Serveur des tâches non réglé : Réglages → carte Tâches.'; afficher(); return; }
         etat = 'envoi'; message = ''; afficher();

@@ -160,8 +160,17 @@
         }
         return null;
       }
+      // Dictée : la reconnaissance vocale entend souvent « route » pour « Rotte » (19/12/2026)
+      function corrigerNoms(t) {
+        return String(t || '')
+          .replace(/\b(m[ée]t(h)?a|m[ée]tal|m[ée]thane?)\s+(de\s+)?la\s+(route|rote|rotte|roque|rot|rhotte)\b/gi, 'Métha de la Rotte')
+          .replace(/\b(m[ée]tal|m[ée]ta)\s+laroque\b/gi, 'Métha de la Rotte')
+          .replace(/(^|\s)(à|a|sur|de|pour)\s+la\s+(route|rote|roque|rhotte)(?=[\s.,;:!?]|$)/gi, function (m, d, p) { return d + p + ' la Rotte'; })
+          .replace(/\b(la\s+)?(route|rote)\s+et\s+arraincourt\b/gi, 'la Rotte et Arraincourt')
+          .replace(/\barraincourt\s+et\s+(la\s+)?(route|rote)\b/gi, 'Arraincourt et la Rotte');
+      }
       function traiter(q) {
-        q = String(q || '').trim(); if (!q) return;
+        q = corrigerNoms(String(q || '').trim()); if (!q) return;
         var x = enAttente(), court = q.split(/\s+/).length <= 6;
         if (x && court && OUI.test(q)) { confirmer(x, true); return; }
         if (x && court && NON.test(q)) { confirmer(x, false); return; }
