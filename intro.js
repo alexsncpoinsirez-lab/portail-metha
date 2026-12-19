@@ -24,7 +24,7 @@
   function introCourte() {
     var recent = false;
     try { recent = Date.now() - (+sessionStorage.getItem('ix_vu') || 0) < 30000; } catch (e) {}
-    if (reduit || recent || /dictee|agent|\/voix/.test(location.hash)) return;   // raccourci Dictée : pas d'intro
+    if (reduit || recent || /dictee|agent|\/voix/.test(location.hash + location.search)) return;   // raccourci Dictée : pas d'intro
     try { sessionStorage.setItem('ix_vu', String(Date.now())); } catch (e) {}
     var D = 3.0;                                   // durée totale (s)
     var ARRIVEE = 0.65, B1 = 1.05, B2 = 1.75, SORTIE = 2.55;

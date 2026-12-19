@@ -457,6 +457,7 @@
     assistant: '<path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H10l-4 4v-4H6a2 2 0 0 1-2-2z"/><path d="M12 6.5l.9 1.9 1.9.9-1.9.9-.9 1.9-.9-1.9-1.9-.9 1.9-.9z"/>',
     carnet: '<path d="M5 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM8 3v18M11 8h5M11 12h5M11 16h3"/>',
     micro: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
+    karcher: '<path d="M3 9h9l2 2h4v3h-4l-2 2H9l-1 4H5l1-4H3z"/><path d="M18 12.5h3"/>',
     fleche: '<path d="M9 5l7 7-7 7"/>'
   };
   function icone(nom, taille) {
@@ -799,6 +800,7 @@
       'Chaque site a son propre serveur. Colle son adresse (se termine par /exec) et sa clé : tous les outils « version rapide » du site s’en servent.'
     ]));
     CFG.sites.forEach(function (s) {
+      if (s.local) return; // outil sans serveur (ex. Kärcher) : rien à régler
       var rapides = s.outils.filter(function (o) { return o.type === 'interne'; });
       var url = el('input', { type: 'url', value: apiSite(s.id), placeholder: 'https://script.google.com/macros/s/…/exec' });
       if (s.apiUrl) { url.readOnly = true; url.title = 'Adresse fixée dans l’appli (config.js)'; }
@@ -965,6 +967,9 @@
   /* ---------- Démarrage ---------- */
   document.addEventListener('DOMContentLoaded', function () {
     appliquerTheme();
+    // Raccourcis d'écran d'accueil : …/index.html?ouvrir=agent ou ?ouvrir=dictee (Android garde mieux « ?… » que « #… »)
+    var ouvrir = (/[?&]ouvrir=([a-z]+)/.exec(location.search) || [])[1];
+    if (ouvrir === 'agent' || ouvrir === 'dictee') history.replaceState(null, '', location.pathname + (ouvrir === 'agent' ? '#agent' : '#outil/dictee'));
     router();
     Envoi.vider();
     DB.durable().then(function (ok) {

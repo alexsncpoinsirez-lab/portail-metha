@@ -80,6 +80,18 @@ var PORTAIL_CONFIG = {
       ]
     },
     {
+      id: 'karcher',
+      nom: 'Kärcher',
+      sousTitre: 'Nettoyeurs haute pression — fiches & pièces',
+      couleur: '#8a6d00',   // or Kärcher foncé (texte blanc lisible)
+      neon: '#ffe600',
+      local: true,          // pas de serveur : données gardées sur l'appareil, absent des Réglages
+      apiUrl: '',
+      outils: [
+        { id: 'karcher', nom: 'Fiches Kärcher', description: 'Fiches des 4 nettoyeurs HP et vignettes des pièces (buses, lances, flexibles, joints)', icone: 'karcher', type: 'interne', module: 'karcher' }
+      ]
+    },
+    {
       id: 'taches',
       nom: 'Tâches',
       sousTitre: 'Toutes les équipes — tableau de tâches',

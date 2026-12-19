@@ -41,7 +41,7 @@
       "name": "Agent vocal",
       "short_name": "Agent",
       "description": "Parler à l'agent maintenance",
-      "url": "./index.html#agent",
+      "url": "./index.html?ouvrir=agent",
       "icons": [
         {
           "src": "icons/icon-192.png",
@@ -54,7 +54,7 @@
       "name": "Dictée tâche",
       "short_name": "Dictée",
       "description": "Dicter une tâche au micro",
-      "url": "./index.html#outil/dictee",
+      "url": "./index.html?ouvrir=dictee",
       "icons": [
         {
           "src": "icons/icon-192.png",
