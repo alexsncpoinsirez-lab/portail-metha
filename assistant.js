@@ -38,6 +38,31 @@
       var boucle = mainsLibres, etatVoix = mainsLibres ? 'ecoute' : '', recoML = null, ecran = location.hash;
       function actif() { return location.hash === ecran && document.body.contains(vue); }
 
+      /* ---------- écran allumé pendant l'échange vocal (19/12/2026) ----------
+         Le téléphone ne se met plus en veille pendant que l'agent écoute, réfléchit ou parle.
+         Relâché quand on quitte l'agent, quand on dit « merci », ou après 2 min sans échange. */
+      var verrouEcran = null, minuterieEcran = null;
+      function garderEcran() {
+        if (!mainsLibres || !('wakeLock' in navigator)) return;
+        clearTimeout(minuterieEcran);
+        minuterieEcran = setTimeout(lacherEcran, 120000);
+        if (verrouEcran || document.hidden) return;
+        navigator.wakeLock.request('screen').then(function (v) {
+          verrouEcran = v;
+          v.addEventListener('release', function () { verrouEcran = null; });
+        })['catch'](function () {});
+      }
+      function lacherEcran() {
+        clearTimeout(minuterieEcran);
+        if (verrouEcran) { try { verrouEcran.release(); } catch (e) {} verrouEcran = null; }
+      }
+      if (mainsLibres) {
+        window.__asEcran && document.removeEventListener('visibilitychange', window.__asEcran);
+        window.__asEcran = function () { if (!actif()) { lacherEcran(); return; } if (!document.hidden && etatVoix && etatVoix !== 'pause') garderEcran(); };
+        document.addEventListener('visibilitychange', window.__asEcran);
+        window.addEventListener('hashchange', function quitter() { if (!actif()) { lacherEcran(); window.removeEventListener('hashchange', quitter); } });
+      }
+
       Promise.all([PM.DB.get(CLE_SESS), PM.DB.get(CLE_CONV)]).then(function (r) {
         sessions = Array.isArray(r[0]) ? r[0] : [];
         // reprise de l'ancienne conversation unique : elle devient la première de l'historique
@@ -95,6 +120,7 @@
 
       /* ---------- micro du mode vocal ---------- */
       function majVoix() {
+        if (etatVoix && etatVoix !== 'pause') garderEcran();
         var z = vue.querySelector('.as-voix-etat'), m = vue.querySelector('.as-voix-micro');
         var txt = { ecoute: 'Je t’écoute…', reflexion: 'Je réfléchis…', parle: 'Je réponds…', pause: 'En pause : touche le micro pour parler' }[etatVoix] || 'Touche le micro pour parler';
         if (z) z.textContent = txt;
@@ -139,7 +165,7 @@
         var x = enAttente(), court = q.split(/\s+/).length <= 6;
         if (x && court && OUI.test(q)) { confirmer(x, true); return; }
         if (x && court && NON.test(q)) { confirmer(x, false); return; }
-        if (mainsLibres && STOP.test(q) && q.split(/\s+/).length <= 4) { boucle = false; etatVoix = 'pause'; afficher(); lireAVoixHaute('D’accord, à plus tard.'); return; }
+        if (mainsLibres && STOP.test(q) && q.split(/\s+/).length <= 4) { boucle = false; etatVoix = 'pause'; afficher(); lireAVoixHaute('D’accord, à plus tard.', lacherEcran); return; }
         if (x) confirmer(x, false, true);   // autre demande : celle en attente est abandonnée
         poser(q);
       }
