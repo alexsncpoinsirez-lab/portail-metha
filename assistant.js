@@ -247,6 +247,8 @@
         var historique = conv.filter(function (c) { return c.r && !c.erreur; }).slice(-3).map(function (c) { return { q: c.q, r: c.r }; });
         conv.push(x); enCours = true; if (mainsLibres) etatVoix = 'reflexion'; afficher();
         var agent = PM.Prefs.get('agent', '') || PM.Prefs.get('tp_moi', '');
+        // mode vocal : si la réponse tarde, on le dit tout de suite (le silence paraît plus long)
+        if (mainsLibres && parler) setTimeout(function () { if (x.enCours && actif()) lireAVoixHaute('Je regarde.'); }, 1500);
         var aLire = null;
         PM.Api.appeler(ctx.apiUrl, { action: 'assistant.question', cle: ctx.cle, question: q, historique: historique, tous: tous, agent: agent, voix: mainsLibres }, 180000).then(function (j) {
           if (!j || !j.ok) throw new Error((j && j.erreur) || 'Réponse vide du serveur');
