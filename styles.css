@@ -1535,3 +1535,25 @@ body.futur .st-autreq { color: #d7a6f0; }
 .st-remp-ref { font-weight: 700; font-variant-numeric: tabular-nums; word-break: break-all; }
 .st-remp-ajout { display: flex; gap: 8px; margin-bottom: 10px; }
 .st-remp-ajout input { flex: 1; min-width: 0; }
+
+/* ---------- Dictée tâche (19/12/2026) ---------- */
+.dc { display: flex; flex-direction: column; gap: 14px; padding: 8px 2px 24px; }
+.dc-haut { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 0 6px; }
+.dc-micro { width: 132px; height: 132px; border-radius: 50%; border: none; background: var(--accent); color: #fff; display: grid; place-items: center; box-shadow: 0 8px 24px rgba(0,0,0,.25); cursor: pointer; }
+.dc-micro svg { stroke: #fff; }
+.dc-micro.actif { background: #dc2626; animation: dc-pouls 1.2s ease-in-out infinite; }
+.dc-micro.attente { opacity: .6; animation: dc-pouls 1.6s ease-in-out infinite; }
+@keyframes dc-pouls { 0%,100% { box-shadow: 0 0 0 0 rgba(220,38,38,.45); } 50% { box-shadow: 0 0 0 18px rgba(220,38,38,0); } }
+.dc-statut { font-size: 18px; font-weight: 600; text-align: center; }
+.dc-statut.erreur { color: #dc2626; }
+.dc-statut.question { color: var(--accent); }
+.dc-texte { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--texte-2); background: transparent; color: var(--texte); resize: vertical; }
+.dc-envoyer { align-self: stretch; }
+.dc-aide, .dc-exemple { color: var(--texte-2); font-size: 14px; text-align: center; margin: 0; }
+.dc-resultat { display: flex; flex-direction: column; gap: 8px; }
+.dc-tache { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; border-left: 5px solid var(--accent); background: rgba(127,127,127,.08); }
+.dc-tache span { color: var(--texte-2); font-size: 14px; }
+.dc-tache.p-rouge { border-left-color: #ef4444; } .dc-tache.p-orange { border-left-color: #f97316; } .dc-tache.p-jaune { border-left-color: #eab308; } .dc-tache.p-bleu { border-left-color: #3b82f6; }
+.dc-actions { display: flex; gap: 10px; align-items: center; }
+.dc-actions .btn-principal { flex: 1; }
+.dc-lien { background: none; border: none; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; text-align: center; padding: 6px; }

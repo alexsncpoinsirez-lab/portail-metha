@@ -80,18 +80,6 @@ var PORTAIL_CONFIG = {
       ]
     },
     {
-      id: 'karcher',
-      nom: 'Kärcher',
-      sousTitre: 'Nettoyeurs haute pression — fiches & pièces',
-      couleur: '#8a6d00',   // or Kärcher foncé (texte blanc lisible)
-      neon: '#ffe600',
-      local: true,          // pas de serveur : données gardées sur l'appareil, absent des Réglages
-      apiUrl: '',
-      outils: [
-        { id: 'karcher', nom: 'Fiches Kärcher', description: 'Fiches des 4 nettoyeurs HP et vignettes des pièces (buses, lances, flexibles, joints)', icone: 'karcher', type: 'interne', module: 'karcher' }
-      ]
-    },
-    {
       id: 'taches',
       nom: 'Tâches',
       sousTitre: 'Toutes les équipes — tableau de tâches',
@@ -101,7 +89,8 @@ var PORTAIL_CONFIG = {
       // Vide = adresse à saisir dans Réglages ; en attendant, l'outil s'ouvre en démonstration.
       apiUrl: '',
       outils: [
-        { id: 'taches', nom: 'Tâches', description: 'Tableau de tâches par équipe : colonnes, exécutants, échéances, photos', icone: 'taches', type: 'interne', module: 'taches' }
+        { id: 'taches', nom: 'Tâches', description: 'Tableau de tâches par équipe : colonnes, exécutants, échéances, photos', icone: 'taches', type: 'interne', module: 'taches' },
+        { id: 'dictee', nom: 'Dictée tâche', description: 'Dis ta tâche au micro : elle est créée toute seule (équipe, exécutants, échéance)', icone: 'micro', type: 'interne', module: 'dictee' }
       ]
     }
   ],
