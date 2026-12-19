@@ -510,6 +510,9 @@
   function ecranAccueil(vue) {
     entete('Portail Métha', 'Outils de maintenance', null);
     vue.appendChild(el('p', { class: 'accueil-intro' }, ['Choisis ton site pour retrouver ses outils.']));
+    // Agent vocal (19/12/2026) : accès direct depuis l'accueil
+    vue.appendChild(el('button', { type: 'button', class: 'accueil-agent', onclick: function () { location.hash = 'agent'; } }, [
+      icone('micro', 30), el('span', {}, [el('b', {}, ['Agent vocal']), el('small', {}, ['Pose une question ou dicte une tâche, une intervention'])])]));
     var grille = el('div', { class: 'sites' });
     CFG.sites.forEach(function (s) {
       var rapides = s.outils.filter(function (o) { return o.type === 'interne'; }).length;

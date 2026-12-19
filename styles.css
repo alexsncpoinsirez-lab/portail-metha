@@ -1581,3 +1581,7 @@ body.futur .st-autreq { color: #d7a6f0; }
 .as-conf-titre { font-weight: 700; }
 .as-conf-boutons { display: flex; gap: 10px; align-items: center; }
 .as-conf-boutons .btn-principal { flex: 1; }
+.accueil-agent { display: flex; align-items: center; gap: 14px; width: 100%; margin: 0 0 16px; padding: 14px 16px; border-radius: 14px; border: none; background: var(--accent); color: #fff; text-align: left; font: inherit; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.2); }
+.accueil-agent svg { stroke: #fff; flex: none; }
+.accueil-agent span { display: flex; flex-direction: column; gap: 2px; }
+.accueil-agent b { font-size: 17px; } .accueil-agent small { opacity: .85; font-size: 13px; }
