@@ -26,19 +26,109 @@
       var tous = PM.Prefs.get('assistant_tous_' + ctx.site.id, false);
       var parler = PM.Prefs.get('assistant_voix', false);
       var enCours = false;
+      // Mode vocal « mains libres » (raccourci Agent : #outil/assistant-…/voix) : micro auto, réponses lues, réécoute
+      var mainsLibres = (ctx.params || [])[0] === 'voix';
+      if (mainsLibres) { tous = true; parler = true; }
+      var boucle = mainsLibres, etatVoix = mainsLibres ? 'ecoute' : '', recoML = null, ecran = location.hash;
+      function actif() { return location.hash === ecran && document.body.contains(vue); }
 
-      PM.DB.get(CLE_CONV).then(function (c) { if (Array.isArray(c)) conv = c.filter(function (x) { return !x.enCours; }).slice(-20); afficher(); });
+      PM.DB.get(CLE_CONV).then(function (c) {
+        if (Array.isArray(c)) conv = c.filter(function (x) { return !x.enCours; }).slice(-20);
+        afficher();
+        if (mainsLibres) setTimeout(function () { if (actif() && boucle) ecouterML(); }, 350);
+      });
 
       function sauver() { PM.DB.set(CLE_CONV, conv.filter(function (x) { return !x.enCours; }).slice(-20)); }
 
-      function lireAVoixHaute(t) {
-        if (!('speechSynthesis' in window) || !t) return;
+      function lireAVoixHaute(t, puis) {
+        var fini = false;
+        function suite() { if (!fini) { fini = true; if (etatVoix === 'parle') { etatVoix = ''; majVoix(); } if (puis) puis(); } }
+        if (!('speechSynthesis' in window) || !t) { suite(); return; }
         try {
           speechSynthesis.cancel();
           var u = new SpeechSynthesisUtterance(t.replace(/[#*_]/g, ''));
           u.lang = 'fr-FR'; u.rate = 1.05;
+          u.onend = suite; u.onerror = suite;
+          if (mainsLibres) { etatVoix = 'parle'; majVoix(); }
           speechSynthesis.speak(u);
-        } catch (e) {}
+          setTimeout(suite, Math.min(60000, 4000 + t.length * 90));   // sécurité si la voix ne signale pas sa fin
+        } catch (e) { suite(); }
+      }
+      // lit (si la lecture est activée) puis, en mode vocal, réécoute
+      function parlerPuisEcouter(t) {
+        function relancer() { if (mainsLibres && boucle && actif()) ecouterML(); }
+        if (parler) lireAVoixHaute(t, relancer); else relancer();
+      }
+
+      /* ---------- micro du mode vocal ---------- */
+      function majVoix() {
+        var z = vue.querySelector('.as-voix-etat'), m = vue.querySelector('.as-voix-micro');
+        var txt = { ecoute: 'Je t’écoute…', reflexion: 'Je réfléchis…', parle: 'Je réponds…', pause: 'En pause : touche le micro pour parler' }[etatVoix] || 'Touche le micro pour parler';
+        if (z) z.textContent = txt;
+        if (m) m.className = 'as-voix-micro ' + (etatVoix || 'pause');
+      }
+      function ecouterML() {
+        if (!Reco || recoML || enCours) return;
+        try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+        var texte = '';
+        try {
+          recoML = new Reco(); recoML.lang = 'fr-FR'; recoML.interimResults = true; recoML.continuous = false;
+          recoML.onresult = function (e) {
+            texte = Array.prototype.map.call(e.results, function (x) { return x[0].transcript; }).join(' ').trim();
+            var c = vue.querySelector('.as-champ'); if (c) c.value = texte;
+          };
+          recoML.onerror = function (e) { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') PM.toast('Micro refusé : touche le micro pour l’autoriser'); };
+          recoML.onend = function () {
+            recoML = null;
+            if (!actif()) return;
+            if (texte) { var c = vue.querySelector('.as-champ'); if (c) c.value = ''; traiter(texte); }
+            else { etatVoix = 'pause'; majVoix(); }   // silence : on s'arrête (pas de micro ouvert sans fin)
+          };
+          recoML.start();
+          etatVoix = 'ecoute'; majVoix();
+        } catch (err) { recoML = null; etatVoix = 'pause'; majVoix(); }
+      }
+
+      /* ---------- demandes d'écriture à confirmer (carnet, tâches) ---------- */
+      var OUI = /^(oui|ouais|ok|okay|d'accord|d’accord|vas-y|vas y|valide|valider|confirme|confirmer|enregistre|c'est bon|c’est bon|parfait|exact|go)\b/i;
+      var NON = /^(non|annule|annuler|laisse tomber|pas la peine|surtout pas)\b/i;
+      var STOP = /^(merci|stop|c'est tout|c’est tout|terminé|au revoir|à plus|fin)\b/i;
+      function enAttente() {
+        for (var i = conv.length - 1; i >= 0; i--) {
+          var x = conv[i];
+          if (x.att && x.att.length && (!x.attEtat || x.attEtat === 'attente' || x.attEtat === 'erreur')) return x;
+          if (x.r || x.erreur) return null;
+        }
+        return null;
+      }
+      function traiter(q) {
+        q = String(q || '').trim(); if (!q) return;
+        var x = enAttente(), court = q.split(/\s+/).length <= 6;
+        if (x && court && OUI.test(q)) { confirmer(x, true); return; }
+        if (x && court && NON.test(q)) { confirmer(x, false); return; }
+        if (mainsLibres && STOP.test(q) && q.split(/\s+/).length <= 4) { boucle = false; etatVoix = 'pause'; afficher(); lireAVoixHaute('D’accord, à plus tard.'); return; }
+        if (x) confirmer(x, false, true);   // autre demande : celle en attente est abandonnée
+        poser(q);
+      }
+      function confirmer(x, oui, silencieux) {
+        x.attEtat = 'envoi'; x.attMsg = ''; afficher();
+        PM.Api.appeler(ctx.apiUrl, { action: 'assistant.confirmer', cle: ctx.cle, ids: x.att.map(function (a) { return a.id; }), oui: oui }, 60000).then(function (j) {
+          if (!j || !j.ok) throw new Error((j && j.erreur) || 'Réponse vide du serveur');
+          if (!oui) { x.attEtat = 'annule'; if (!silencieux) parlerPuisEcouter('D’accord, rien n’est enregistré.'); return; }
+          var echecs = j.echecs || [];
+          if ((j.erreurs || []).length) {
+            x.att = x.att.filter(function (a) { return echecs.indexOf(a.id) >= 0; });
+            x.attEtat = x.att.length ? 'erreur' : 'ok';
+            x.attMsg = (j.faits.length ? '✓ Enregistré : ' + j.faits.length + '. ' : '') + '⚠ ' + j.erreurs.join(' / ');
+            parlerPuisEcouter('Attention : ' + j.erreurs[0] + (x.att.length ? ' Dis oui pour réessayer.' : ''));
+            return;
+          }
+          x.attEtat = 'ok';
+          parlerPuisEcouter(j.faits.length > 1 ? 'C’est enregistré, les ' + j.faits.length + ' demandes.' : 'C’est enregistré.');
+        })['catch'](function (e) {
+          x.attEtat = 'erreur'; x.attMsg = (e && e.message) || 'Envoi impossible';
+          if (!silencieux) parlerPuisEcouter('Je n’ai pas pu enregistrer. Dis oui pour réessayer.');
+        }).then(function () { sauver(); afficher(); });
       }
 
       function afficher() {
@@ -54,6 +144,17 @@
         var optVoix = 'speechSynthesis' in window ? el('label', { class: 'as-option' }, [el('input', { type: 'checkbox', checked: parler ? 'checked' : null, onchange: function (e) { parler = e.target.checked; PM.Prefs.set('assistant_voix', parler); if (!parler && window.speechSynthesis) speechSynthesis.cancel(); } }), ' Lire les réponses']) : null;
         racine.appendChild(el('div', { class: 'as-options' }, [optTous, optVoix,
           conv.length ? el('button', { type: 'button', class: 'as-lien', onclick: function () { conv = []; sauver(); if (window.speechSynthesis) speechSynthesis.cancel(); afficher(); } }, ['Nouvelle conversation']) : null]));
+
+        if (mainsLibres) {
+          racine.appendChild(el('div', { class: 'as-voix' }, [
+            el('button', { type: 'button', class: 'as-voix-micro ' + (etatVoix || 'pause'), 'aria-label': 'Parler à l’agent', onclick: function () {
+              if (recoML) { try { recoML.stop(); } catch (e) {} return; }
+              boucle = true; ecouterML();
+            } }, [PM.icone('micro', 40)]),
+            el('div', { class: 'as-voix-etat' }, ['']),
+            el('div', { class: 'petit' }, ['Parle normalement. Pour enregistrer, il relit et attend ton « oui ». Dis « merci » pour arrêter.'])
+          ]));
+        }
 
         var fil = el('div', { class: 'as-fil' });
         racine.appendChild(fil);
@@ -91,6 +192,17 @@
             });
             b.appendChild(det);
           }
+          if (x.att && x.att.length) {
+            var et = x.attEtat || 'attente';
+            var carte = el('div', { class: 'as-confirmer ' + et }, [
+              el('div', { class: 'as-conf-titre' }, [{ ok: '✓ Enregistré', annule: '✗ Annulé, rien n’est enregistré', envoi: 'Enregistrement…', erreur: '⚠ Pas encore enregistré', attente: 'À confirmer' }[et]])]
+              .concat(x.att.map(function (a) { return el('div', { class: 'as-conf-ligne' }, [(a.genre === 'carnet' ? '📒 ' : '📋 ') + a.resume]); })));
+            if (x.attMsg) carte.appendChild(el('div', { class: 'petit' }, [x.attMsg]));
+            if (et === 'attente' || et === 'erreur') carte.appendChild(el('div', { class: 'as-conf-boutons' }, [
+              el('button', { type: 'button', class: 'btn-principal', onclick: function () { confirmer(x, true); } }, ['✓ Enregistrer']),
+              el('button', { type: 'button', class: 'as-lien', onclick: function () { confirmer(x, false); } }, ['Annuler'])]));
+            b.appendChild(carte);
+          }
           b.appendChild(actions);
           fil.appendChild(b);
         });
@@ -98,7 +210,7 @@
         // zone de saisie
         var champ = el('textarea', { rows: '2', class: 'as-champ', placeholder: 'Ta question… (ou touche 🎤)' });
         champ.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); envoyer(); } });
-        function envoyer() { var q = champ.value.trim(); if (q) poser(q); }
+        function envoyer() { var q = champ.value.trim(); if (q) { champ.value = ''; traiter(q); } }
         var micro = null;
         if (Reco) {
           var r = null;
@@ -123,6 +235,7 @@
         racine.appendChild(el('div', { class: 'as-saisie' }, [champ, micro, bouton]));
         var dernier = fil.lastElementChild;
         if (dernier && conv.length) dernier.scrollIntoView({ block: 'start' });
+        if (mainsLibres) majVoix();
       }
 
       function poser(q) {
@@ -132,16 +245,24 @@
         if (window.speechSynthesis) speechSynthesis.cancel();
         var x = { q: q, enCours: true };
         var historique = conv.filter(function (c) { return c.r && !c.erreur; }).slice(-3).map(function (c) { return { q: c.q, r: c.r }; });
-        conv.push(x); enCours = true; afficher();
-        PM.Api.appeler(ctx.apiUrl, { action: 'assistant.question', cle: ctx.cle, question: q, historique: historique, tous: tous }, 180000).then(function (j) {
+        conv.push(x); enCours = true; if (mainsLibres) etatVoix = 'reflexion'; afficher();
+        var agent = PM.Prefs.get('agent', '') || PM.Prefs.get('tp_moi', '');
+        var aLire = null;
+        PM.Api.appeler(ctx.apiUrl, { action: 'assistant.question', cle: ctx.cle, question: q, historique: historique, tous: tous, agent: agent, voix: mainsLibres }, 180000).then(function (j) {
           if (!j || !j.ok) throw new Error((j && j.erreur) || 'Réponse vide du serveur');
           x.r = j.reponse; x.refs = j.references || []; x.consult = j.consultations || [];
           x.docs = (j.documents || []).filter(function (d) { return d && /^https:\/\/(drive|docs)\.google\.com\//.test(d.lien || ''); });
-          if (parler) lireAVoixHaute(x.r);
+          x.att = (j.aConfirmer || []).filter(function (a) { return a && a.id; });
+          if (x.att.length) x.attEtat = 'attente';
+          aLire = x.r;
         })['catch'](function (e) {
           x.erreur = (PM.raison ? PM.raison(e) + ' — ' : '') + (e && e.message || 'erreur');
           if (/Action inconnue/.test(x.erreur)) x.erreur = 'Le serveur du site n’a pas encore l’assistant : coller le COMPLET à jour et faire une nouvelle version.';
-        }).then(function () { delete x.enCours; enCours = false; sauver(); afficher(); });
+          if (mainsLibres) aLire = 'Désolé, je n’ai pas pu répondre. ' + (e && e.message || '');
+        }).then(function () {
+          delete x.enCours; enCours = false; if (etatVoix === 'reflexion') etatVoix = ''; sauver(); afficher();
+          if (aLire && (parler || mainsLibres)) parlerPuisEcouter(aLire);
+        });
       }
     }
   };

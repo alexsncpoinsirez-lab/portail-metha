@@ -1568,3 +1568,16 @@ body.futur .st-autreq { color: #d7a6f0; }
 .dc-vignette.erreur { outline: 2px solid #dc2626; cursor: pointer; }
 .dc-erreur { color: #dc2626 !important; }
 .dc-option { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--texte-2); font-size: 14px; margin-top: 4px; }
+
+/* ---------- Agent vocal (assistant mode mains libres) + confirmations (19/12/2026) ---------- */
+.as-voix { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 0 14px; text-align: center; }
+.as-voix-micro { width: 96px; height: 96px; border-radius: 50%; border: none; background: var(--accent); display: grid; place-items: center; box-shadow: 0 8px 22px rgba(0,0,0,.25); cursor: pointer; }
+.as-voix-micro svg { stroke: #fff; }
+.as-voix-micro.ecoute { background: #dc2626; animation: dc-pouls 1.2s ease-in-out infinite; }
+.as-voix-micro.reflexion, .as-voix-micro.parle { opacity: .7; animation: dc-pouls 1.8s ease-in-out infinite; }
+.as-voix-etat { font-weight: 600; font-size: 17px; }
+.as-confirmer { margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 2px solid var(--accent); display: flex; flex-direction: column; gap: 6px; }
+.as-confirmer.ok { border-color: #22c55e; } .as-confirmer.annule { border-color: var(--texte-2); opacity: .75; } .as-confirmer.erreur { border-color: #dc2626; }
+.as-conf-titre { font-weight: 700; }
+.as-conf-boutons { display: flex; gap: 10px; align-items: center; }
+.as-conf-boutons .btn-principal { flex: 1; }

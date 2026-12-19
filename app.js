@@ -941,6 +941,10 @@
       history.replaceState(null, '', location.pathname); // la clé ne reste pas dans l'adresse
       p = [''];
     }
+    if (p[0] === 'agent') {   // raccourci « Agent » de l'écran d'accueil : assistant en mode vocal, site utilisé en dernier
+      location.replace('#outil/' + (/arr/i.test(Prefs.get('dernierSite', '')) ? 'assistant-arr' : 'assistant-rotte') + '/voix');
+      return;
+    }
     if (p[0] === 'site') ecranSite(vue, p[1]);
     else if (p[0] === 'outil') ecranOutil(vue, p[1], p.slice(2).map(function (x) { try { return decodeURIComponent(x); } catch (e) { return x; } }));
     else if (p[0] === 'reglages') ecranReglages(vue);
