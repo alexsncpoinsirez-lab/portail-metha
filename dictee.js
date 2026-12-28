@@ -10,6 +10,50 @@
   'use strict';
   var PM = window.PM, el = PM.el;
   var Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  /* ---------- Écoute patiente (28/12/2026) ----------
+     Le micro attend la fin de la phrase (2,5 s sans parler) au lieu de couper au premier blanc ;
+     si Chrome coupe trop tôt, l'écoute repart toute seule et le texte s'ajoute. */
+  var SILENCE_MS = 2500, ATTENTE_DEBUT_MS = 8000;
+  function ecoutePatiente(o) {
+    var R = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var acquis = '', courant = '', voulu = false, derniere = 0, debut = Date.now(), minut = null, reco = null, fini = false, erreur = '';
+    function texte() { return (acquis + ' ' + courant).replace(/\s+/g, ' ').trim(); }
+    // Chrome Android répète parfois les morceaux déjà reconnus : on garde la version la plus longue
+    function fusion(results) {
+      var l = [];
+      for (var i = 0; i < results.length; i++) {
+        var t = String(results[i][0].transcript || '').trim(), d = l[l.length - 1];
+        if (!t) continue;
+        if (d && t.indexOf(d) === 0) l[l.length - 1] = t;
+        else if (!(d && d.indexOf(t) === 0)) l.push(t);
+      }
+      return l.join(' ');
+    }
+    function minuterie() { clearTimeout(minut); minut = setTimeout(function () { voulu = true; try { if (reco) reco.stop(); } catch (e) {} }, SILENCE_MS); }
+    function demarrer() {
+      reco = new R(); reco.lang = 'fr-FR'; reco.interimResults = true; reco.continuous = true;
+      reco.onresult = function (e) { courant = fusion(e.results); derniere = Date.now(); minuterie(); if (o.onTexte) o.onTexte(texte()); };
+      reco.onerror = function (e) { erreur = e.error || ''; if (/not-allowed|service-not-allowed|network|aborted|audio-capture/.test(erreur)) voulu = true; };
+      reco.onend = function () {
+        reco = null; acquis = texte(); courant = '';
+        var t = Date.now();
+        var encore = !voulu && !fini && (acquis ? t - derniere < SILENCE_MS : t - debut < ATTENTE_DEBUT_MS);
+        if (encore && (!o.actif || o.actif())) { try { demarrer(); return; } catch (e) {} }
+        clearTimeout(minut);
+        if (fini) return;
+        fini = true;
+        if (o.onFin) o.onFin(acquis, erreur);
+      };
+      reco.start();
+    }
+    demarrer();
+    return {
+      stop: function () { voulu = true; clearTimeout(minut); try { if (reco) reco.stop(); else if (!fini) { fini = true; if (o.onFin) o.onFin(texte(), ''); } } catch (e) {} },
+      annuler: function () { fini = true; voulu = true; clearTimeout(minut); try { if (reco) reco.abort(); } catch (e) {} }
+    };
+  }
+
   var EXEMPLE = '« Tâche pour Mathieu et Lucas à la Rotte : vidanger le compresseur, pour vendredi, priorité rouge »';
 
   function fmtJour(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? m[3] + '/' + m[2] : ''; }
@@ -59,7 +103,13 @@
       .replace(/\b(m[ée]tal|m[ée]ta)\s+laroque\b/gi, 'Métha de la Rotte')
       .replace(/(^|\s)(à|a|sur|de|pour)\s+la\s+(route|rote|roque|rhotte)(?=[\s.,;:!?]|$)/gi, function (m, d, p) { return d + p + ' la Rotte'; })
       .replace(/\b(la\s+)?(route|rote)\s+et\s+arraincourt\b/gi, 'la Rotte et Arraincourt')
-      .replace(/\barraincourt\s+et\s+(la\s+)?(route|rote)\b/gi, 'Arraincourt et la Rotte');
+      .replace(/\barraincourt\s+et\s+(la\s+)?(route|rote)\b/gi, 'Arraincourt et la Rotte')
+    // « Arraincourt » entendu « un cours », « à rein court », « Arrancourt »… (28/12/2026) — « en cours » n'est jamais touché
+    .replace(/(^|\s)(à|a|sur|de|pour|chez)\s+(un|1|rein|rain|rin|ran|rang|rhin)\s*-?\s*c(ou|o)urt?s?(?=[\s.,;:!?]|$)/gi, function (m, d, p) { return d + p + ' Arraincourt'; })
+    .replace(/(^|\s)(h?a\s?r+\s?(ain|ein|in|an|en|rain|rein|rin|ran)|à\s?r(ain|ein|in|an))\s*-?\s*c(ou|o)urt?s?(?=[\s.,;:!?]|$)/gi, function (m, d) { return d + 'Arraincourt'; })
+    .replace(/(^|\s)(un|1)\s+cours?\s+biogaz/gi, function (m, d) { return d + 'Arraincourt Biogaz'; })
+    .replace(/\b(la\s+)?(route|rote|rotte)\s+et\s+(à\s+)?(un|1)\s+cours?\b/gi, 'la Rotte et Arraincourt')
+    .replace(/(^|\s)(à\s+)?(un|1)\s+cours?\s+et\s+(la\s+)?(route|rote|rotte)\b/gi, function (m, d) { return d + 'Arraincourt et la Rotte'; });
   }
   function vibrer(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
 
@@ -81,23 +131,18 @@
         try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
         texte = ''; etat = 'ecoute'; message = ''; afficher();
         try {
-          reco = new Reco(); reco.lang = 'fr-FR'; reco.interimResults = true; reco.continuous = false;
-          reco.onresult = function (e) {
-            texte = Array.prototype.map.call(e.results, function (x) { return x[0].transcript; }).join(' ').trim();
-            var z = vue.querySelector('.dc-texte'); if (z) z.value = texte;
-          };
-          reco.onerror = function (e) {
-            if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { message = 'Micro refusé : touche le micro pour l’autoriser (ou autorise-le dans les réglages du navigateur).'; }
-            else if (e.error === 'no-speech') { message = 'Je n’ai rien entendu : touche le micro et parle.'; }
-            else if (e.error === 'network') { message = 'Pas de réseau pour la dictée.'; }
-          };
-          reco.onend = function () {
-            reco = null;
-            if (!actif()) return;
-            if (texte && etat === 'ecoute') { envoyer(); return; }
-            if (etat === 'ecoute') { etat = 'pret'; afficher(); }
-          };
-          reco.start();
+          reco = ecoutePatiente({ actif: actif,
+            onTexte: function (t) { texte = t; var z = vue.querySelector('.dc-texte'); if (z) z.value = t; },
+            onFin: function (t, err) {
+              reco = null;
+              if (!actif()) return;
+              if (err === 'not-allowed' || err === 'service-not-allowed') message = 'Micro refusé : touche le micro pour l’autoriser (ou autorise-le dans les réglages du navigateur).';
+              else if (err === 'network') message = 'Pas de réseau pour la dictée.';
+              else if (!t) message = 'Je n’ai rien entendu : touche le micro et parle.';
+              texte = t || '';
+              if (texte && etat === 'ecoute') { envoyer(); return; }
+              if (etat === 'ecoute') { etat = 'pret'; afficher(); }
+            } });
           vibrer(40);
         } catch (err) { reco = null; etat = 'pret'; message = 'Touche le micro pour démarrer la dictée.'; afficher(); }
       }

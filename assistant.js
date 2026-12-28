@@ -16,6 +16,50 @@
   ];
   var Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
 
+  /* ---------- Écoute patiente (28/12/2026) ----------
+     Le micro attend la fin de la phrase (2,5 s sans parler) au lieu de couper au premier blanc ;
+     si Chrome coupe trop tôt, l'écoute repart toute seule et le texte s'ajoute. */
+  var SILENCE_MS = 2500, ATTENTE_DEBUT_MS = 8000;
+  function ecoutePatiente(o) {
+    var R = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var acquis = '', courant = '', voulu = false, derniere = 0, debut = Date.now(), minut = null, reco = null, fini = false, erreur = '';
+    function texte() { return (acquis + ' ' + courant).replace(/\s+/g, ' ').trim(); }
+    // Chrome Android répète parfois les morceaux déjà reconnus : on garde la version la plus longue
+    function fusion(results) {
+      var l = [];
+      for (var i = 0; i < results.length; i++) {
+        var t = String(results[i][0].transcript || '').trim(), d = l[l.length - 1];
+        if (!t) continue;
+        if (d && t.indexOf(d) === 0) l[l.length - 1] = t;
+        else if (!(d && d.indexOf(t) === 0)) l.push(t);
+      }
+      return l.join(' ');
+    }
+    function minuterie() { clearTimeout(minut); minut = setTimeout(function () { voulu = true; try { if (reco) reco.stop(); } catch (e) {} }, SILENCE_MS); }
+    function demarrer() {
+      reco = new R(); reco.lang = 'fr-FR'; reco.interimResults = true; reco.continuous = true;
+      reco.onresult = function (e) { courant = fusion(e.results); derniere = Date.now(); minuterie(); if (o.onTexte) o.onTexte(texte()); };
+      reco.onerror = function (e) { erreur = e.error || ''; if (/not-allowed|service-not-allowed|network|aborted|audio-capture/.test(erreur)) voulu = true; };
+      reco.onend = function () {
+        reco = null; acquis = texte(); courant = '';
+        var t = Date.now();
+        var encore = !voulu && !fini && (acquis ? t - derniere < SILENCE_MS : t - debut < ATTENTE_DEBUT_MS);
+        if (encore && (!o.actif || o.actif())) { try { demarrer(); return; } catch (e) {} }
+        clearTimeout(minut);
+        if (fini) return;
+        fini = true;
+        if (o.onFin) o.onFin(acquis, erreur);
+      };
+      reco.start();
+    }
+    demarrer();
+    return {
+      stop: function () { voulu = true; clearTimeout(minut); try { if (reco) reco.stop(); else if (!fini) { fini = true; if (o.onFin) o.onFin(texte(), ''); } } catch (e) {} },
+      annuler: function () { fini = true; voulu = true; clearTimeout(minut); try { if (reco) reco.abort(); } catch (e) {} }
+    };
+  }
+
+
   function fmtDate(s) { var d = s ? new Date(s) : null; return d && !isNaN(d) ? d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : String(s || '—'); }
   function fmtNb(v) { var n = PM.nombre(v); return n === null || isNaN(n) ? String(v || '') : Math.round(n).toLocaleString('fr-FR'); }
 
@@ -129,21 +173,17 @@
       function ecouterML() {
         if (!Reco || recoML || enCours) return;
         try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
-        var texte = '';
         try {
-          recoML = new Reco(); recoML.lang = 'fr-FR'; recoML.interimResults = true; recoML.continuous = false;
-          recoML.onresult = function (e) {
-            texte = Array.prototype.map.call(e.results, function (x) { return x[0].transcript; }).join(' ').trim();
-            var c = vue.querySelector('.as-champ'); if (c) c.value = texte;
-          };
-          recoML.onerror = function (e) { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') PM.toast('Micro refusé : touche le micro pour l’autoriser'); };
-          recoML.onend = function () {
-            recoML = null;
-            if (!actif()) return;
-            if (texte) { var c = vue.querySelector('.as-champ'); if (c) c.value = ''; traiter(texte); }
-            else { etatVoix = 'pause'; majVoix(); }   // silence : on s'arrête (pas de micro ouvert sans fin)
-          };
-          recoML.start();
+          recoML = ecoutePatiente({ actif: actif,
+            onTexte: function (t) { var c = vue.querySelector('.as-champ'); if (c) c.value = t; },
+            onFin: function (t, err) {
+              recoML = null;
+              if (!actif()) return;
+              var c = vue.querySelector('.as-champ'); if (c) c.value = '';
+              if (err === 'not-allowed' || err === 'service-not-allowed') PM.toast('Micro refusé : touche le micro pour l’autoriser');
+              if (t) traiter(t);
+              else { etatVoix = 'pause'; majVoix(); }   // rien entendu : on s'arrête (pas de micro ouvert sans fin)
+            } });
           etatVoix = 'ecoute'; majVoix();
         } catch (err) { recoML = null; etatVoix = 'pause'; majVoix(); }
       }
@@ -167,7 +207,13 @@
           .replace(/\b(m[ée]tal|m[ée]ta)\s+laroque\b/gi, 'Métha de la Rotte')
           .replace(/(^|\s)(à|a|sur|de|pour)\s+la\s+(route|rote|roque|rhotte)(?=[\s.,;:!?]|$)/gi, function (m, d, p) { return d + p + ' la Rotte'; })
           .replace(/\b(la\s+)?(route|rote)\s+et\s+arraincourt\b/gi, 'la Rotte et Arraincourt')
-          .replace(/\barraincourt\s+et\s+(la\s+)?(route|rote)\b/gi, 'Arraincourt et la Rotte');
+          .replace(/\barraincourt\s+et\s+(la\s+)?(route|rote)\b/gi, 'Arraincourt et la Rotte')
+        // « Arraincourt » entendu « un cours », « à rein court », « Arrancourt »… (28/12/2026) — « en cours » n'est jamais touché
+        .replace(/(^|\s)(à|a|sur|de|pour|chez)\s+(un|1|rein|rain|rin|ran|rang|rhin)\s*-?\s*c(ou|o)urt?s?(?=[\s.,;:!?]|$)/gi, function (m, d, p) { return d + p + ' Arraincourt'; })
+        .replace(/(^|\s)(h?a\s?r+\s?(ain|ein|in|an|en|rain|rein|rin|ran)|à\s?r(ain|ein|in|an))\s*-?\s*c(ou|o)urt?s?(?=[\s.,;:!?]|$)/gi, function (m, d) { return d + 'Arraincourt'; })
+        .replace(/(^|\s)(un|1)\s+cours?\s+biogaz/gi, function (m, d) { return d + 'Arraincourt Biogaz'; })
+        .replace(/\b(la\s+)?(route|rote|rotte)\s+et\s+(à\s+)?(un|1)\s+cours?\b/gi, 'la Rotte et Arraincourt')
+        .replace(/(^|\s)(à\s+)?(un|1)\s+cours?\s+et\s+(la\s+)?(route|rote|rotte)\b/gi, function (m, d) { return d + 'Arraincourt et la Rotte'; });
       }
       function traiter(q) {
         q = corrigerNoms(String(q || '').trim()); if (!q) return;
