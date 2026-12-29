@@ -1,7 +1,8 @@
 /* =====================================================================
-   MODULE « TABLEAU DE BORD » — Arraincourt Biogaz — lecture seule
-   Courbes et chiffres du relevé quotidien de la supervision : CH4,
-   électricité, incorporation, heures machine. Rien n'est saisi ici.
+   MODULE « TABLEAU DE BORD » — les deux sites — lecture seule
+   Courbes et chiffres du relevé quotidien de la supervision.
+   Arraincourt : épurateur (CH4) ; Rotte : cogénération. Le contenu suit
+   ce que le serveur du site renvoie. Rien n'est saisi ici.
    Sans réseau : dernières données chargées.
    ===================================================================== */
 (function () {
@@ -13,7 +14,8 @@
     'Broyeur 1': ['Broyeur 1'], 'Broyeur 2': ['Broyeur 2'], 'Pompe CC 1': ['Pompe CC 1'], 'Pompe CC 2': ['Pompe CC 2'],
     'Pompe liquide 1 (lobes)': ['Pompe à Lobes 1'], 'Pompe liquide 2 (lobes)': ['Pompe à Lobes 2'],
     'Pompe séparateur (Wangen)': ['Wangen séparateur', 'Pompe Wangen'], 'Séparateur': ['Séparateur'],
-    'Pompe recirculation 1 (Wangen)': ['Wangen recirculation 1'], 'Pompe recirculation 2 (Wangen)': ['Wangen recirculation 2']
+    'Pompe recirculation 1 (Wangen)': ['Wangen recirculation 1'], 'Pompe recirculation 2 (Wangen)': ['Wangen recirculation 2'],
+    'Pompe à lobes': ['Pompe à Lobes']
   };
   function nul(v) { return v === null || v === undefined; }
   function fmt(v, d) { return nul(v) ? '—' : Number(v).toLocaleString('fr-FR', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
@@ -28,6 +30,17 @@
     D.epurateur.forEach(function (r) { if (nul(r.ch4Hier) && nul(r.elecHier)) return; var v = new Date(ms(r.date) - JOUR).toISOString().slice(0, 10); j[v] = { date: v, ch4: r.ch4Hier, elec: r.elecHier, partiel: false }; });
     return Object.keys(j).sort().map(function (k) { return j[k]; });
   }
+  /* Rotte : même règle, tableau « Consommation » de la page Cogénération */
+  function parJourCogen(D) {
+    var j = {};
+    D.cogeneration.forEach(function (r) { j[r.date] = { date: r.date, energie: r.energieJour, biogaz: r.biogazJour, elec: r.elecJour, partiel: true }; });
+    D.cogeneration.forEach(function (r) { if (nul(r.energieHier) && nul(r.biogazHier) && nul(r.elecHier)) return; var v = new Date(ms(r.date) - JOUR).toISOString().slice(0, 10); j[v] = { date: v, energie: r.energieHier, biogaz: r.biogazHier, elec: r.elecHier, partiel: false }; });
+    return Object.keys(j).sort().map(function (k) { return j[k]; });
+  }
+  function incorpoSimple(D) {
+    return D.incorporation.map(function (r, i) { return { date: r.date, t: !nul(r.jour) ? r.jour : !nul(r.kg) ? r.kg / 1000 : null, cumul: r.total, partiel: i === D.incorporation.length - 1 }; });
+  }
+  function valable(d) { return !!d && (Array.isArray(d.epurateur) || Array.isArray(d.cogeneration)); }
   /* différence des totaux (T) ; sans relevé précédent, compteur du jour (kg / 1000) */
   function incorpo(D) {
     function q(jour, kg) { return !nul(jour) ? jour : !nul(kg) ? kg / 1000 : null; }
@@ -94,7 +107,7 @@
       var CLE = 'suivi_donnees_' + ctx.site.id, D = null, periode = +PM.Prefs.get('suivi_periode', 31) || 31, dessins = [];
       vue.appendChild(el('div', { class: 'chargement' }, [el('div', { class: 'squelette' }), el('div', { class: 'squelette' })]));
       PM.DB.get(CLE).then(function (d) {
-        D = d && Array.isArray(d.epurateur) ? d : null;
+        D = valable(d) ? d : null;
         if (D) afficher();
         if (ctx.apiUrl) rafraichir(); else if (!D) erreur('Serveur du site non réglé.');
       });
@@ -106,7 +119,7 @@
       function rafraichir() {
         PM.Api.appeler(ctx.apiUrl, { action: 'suivi.donnees', cle: ctx.cle }, 40000).then(function (j) {
           delete j.ok;
-          if (!Array.isArray(j.epurateur)) throw new Error('Réponse incomplète du serveur');
+          if (!valable(j)) throw new Error('Réponse incomplète du serveur');
           D = j; PM.DB.set(CLE, j);
           if (vue.isConnected) afficher();
         })['catch'](function (e) {
@@ -122,30 +135,58 @@
         return el('div', { class: 'sv-carte' }, [el('h2', {}, [titre]), el('p', { class: 'petit' }, [note]),
           series.length > 1 ? el('div', { class: 'sv-leg petit' }, series.map(function (s) { return el('span', {}, [el('i', { style: 'background:' + s.k }), s.n]); })) : null, boite]);
       }
-      function afficher() {
-        var y = window.scrollY, e = D.epurateur[D.epurateur.length - 1] || {}, inc = incorpo(D), i = inc[inc.length - 1] || {}, jours = parJour(D), h = D.heures[D.heures.length - 1], p = D.heures[D.heures.length - 2];
-        vue.innerHTML = ''; dessins = [];
-        var sel = el('select', { 'aria-label': 'Période des courbes', onchange: function () { periode = +sel.value; PM.Prefs.set('suivi_periode', periode); dessiner(); } },
-          [[14, '14 jours'], [31, '31 jours'], [92, '3 mois'], [366, '1 an']].map(function (o) { return el('option', { value: o[0], selected: o[0] === periode ? 'selected' : null }, [o[1]]); }));
-        vue.appendChild(el('div', { class: 'sv' }, [
-          el('div', { class: 'sv-tete' }, [el('p', {}, ['Dernier relevé le ', el('b', {}, [jma(e.date)]), ' à ' + (e.heure || '—') + ' : injection à ', el('b', {}, [fmt(e.debit)]), ' Nm³/h.']), sel]),
-          el('div', { class: 'sv-chiffres' }, [
+      function contenuEpurateur() {
+        var e = D.epurateur[D.epurateur.length - 1] || {}, inc = incorpo(D), i = inc[inc.length - 1] || {}, jours = parJour(D);
+        return {
+          phrase: ['Dernier relevé le ', el('b', {}, [jma(e.date)]), ' à ' + (e.heure || '—') + ' : injection à ', el('b', {}, [fmt(e.debit)]), ' Nm³/h.'],
+          chiffres: [
             carte('CH4 produit la veille', fmt(e.ch4Hier), 'Nm³', 'Jour du relevé : ' + fmt(e.ch4Jour) + ' Nm³'),
             carte('Biométhane injecté ce mois', fmt(e.injMois), 'Nm³', 'Total : ' + fmt(e.injTotal) + ' Nm³'),
             carte('Incorporé, les deux', fmt(i.total, 1), 'T', 'Incorpo 1 : ' + fmt(i.i1, 1) + ' T · Incorpo 2 : ' + fmt(i.i2, 1) + ' T'),
             carte('Électricité la veille', fmt(e.elecHier), 'kWh', 'Jour du relevé : ' + fmt(e.elecJour) + ' kWh'),
             carte('Fonctionnement épurateur', fmt(e.heures), 'h', 'Puissance au relevé : ' + fmt(e.puissance, 1) + ' kW')
-          ]),
-          el('div', { class: 'sv-duo' }, [
+          ],
+          courbes: [
             graphique('CH4 produit par jour', 'En Nm³. Point creux : jour du relevé, pas encore terminé.', jours, [{ c: 'ch4', k: 'var(--s1)' }], 'Nm³', 0),
             graphique('Quantité incorporée par jour', 'En tonnes. Point creux : jour du relevé, pas encore terminé.', inc, [{ c: 'i1', n: 'Incorpo 1', k: 'var(--s1)' }, { c: 'i2', n: 'Incorpo 2', k: 'var(--s3)' }, { c: 'total', n: 'Les deux', k: 'var(--s2)' }], 'T', 1),
             graphique('Électricité consommée par jour', 'En kWh, page Épurateur. Point creux : jour du relevé, pas encore terminé.', jours, [{ c: 'elec', k: 'var(--s2)' }], 'kWh', 0)
-          ]),
+          ]
+        };
+      }
+      function contenuCogen() {
+        var e = D.cogeneration[D.cogeneration.length - 1] || {}, inc = incorpoSimple(D), i = inc[inc.length - 1] || {}, jours = parJourCogen(D);
+        return {
+          phrase: ['Dernier relevé le ', el('b', {}, [jma(e.date)]), ' à ' + (e.heure || '—') + ' : ', el('b', {}, [fmt(e.puissance)]), ' kW produits.'],
+          chiffres: [
+            carte('Énergie produite la veille', fmt(e.energieHier), 'kWh', 'Jour du relevé : ' + fmt(e.energieJour) + ' kWh'),
+            carte('Biogaz consommé la veille', fmt(e.biogazHier), 'm³', 'Jour du relevé : ' + fmt(e.biogazJour) + ' m³'),
+            carte('Incorporé le jour du relevé', fmt(i.t, 1), 'T', 'Total : ' + fmt(i.cumul) + ' T'),
+            carte('Électricité la veille', fmt(e.elecHier), 'kWh', 'Jour du relevé : ' + fmt(e.elecJour) + ' kWh'),
+            carte('Fonctionnement cogénération', fmt(e.heures), 'h', 'Énergie totale : ' + fmt(e.energieTotal) + ' kWh')
+          ],
+          courbes: [
+            graphique('Énergie produite par jour', 'En kWh. Point creux : jour du relevé, pas encore terminé.', jours, [{ c: 'energie', k: 'var(--s1)' }], 'kWh', 0),
+            graphique('Biogaz consommé par jour', 'En m³. Point creux : jour du relevé, pas encore terminé.', jours, [{ c: 'biogaz', k: 'var(--s3)' }], 'm³', 0),
+            graphique('Quantité incorporée par jour', 'En tonnes. Point creux : jour du relevé, pas encore terminé.', inc, [{ c: 't', k: 'var(--s1)' }], 'T', 1),
+            graphique('Électricité consommée par jour', 'En kWh, page Cogénération. Point creux : jour du relevé, pas encore terminé.', jours, [{ c: 'elec', k: 'var(--s2)' }], 'kWh', 0)
+          ]
+        };
+      }
+      function afficher() {
+        var y = window.scrollY, h = D.heures[D.heures.length - 1], p = D.heures[D.heures.length - 2];
+        vue.innerHTML = ''; dessins = [];
+        var C = D.cogeneration ? contenuCogen() : contenuEpurateur();
+        var sel = el('select', { 'aria-label': 'Période des courbes', onchange: function () { periode = +sel.value; PM.Prefs.set('suivi_periode', periode); dessiner(); } },
+          [[14, '14 jours'], [31, '31 jours'], [92, '3 mois'], [366, '1 an']].map(function (o) { return el('option', { value: o[0], selected: o[0] === periode ? 'selected' : null }, [o[1]]); }));
+        vue.appendChild(el('div', { class: 'sv' }, [
+          el('div', { class: 'sv-tete' }, [el('p', {}, C.phrase), sel]),
+          el('div', { class: 'sv-chiffres' }, C.chiffres),
+          el('div', { class: 'sv-duo' }, C.courbes),
           el('div', { class: 'sv-carte' }, [el('h2', {}, ['Heures machine']),
             el('p', { class: 'petit' }, ['Relevé du ' + jma(h && h.date) + ', comparé à celui du ' + jma(p && p.date) + '. Dernière colonne : depuis la dernière intervention notée dans « Suivi des pompes ».']),
             el('div', { class: 'sv-defile' }, [el('table', { class: 'sv-table' }, [
               el('thead', {}, [el('tr', {}, ['Machine', 'Compteur (h)', 'Faites (h)', 'Par jour (h)', 'Depuis interv. (h)'].map(function (t) { return el('th', {}, [t]); }))]),
-              el('tbody', {}, machines(D).map(function (r) { return el('tr', {}, [r.nom, fmt(r.compteur, 2), fmt(r.faites), fmt(r.parJour, 1), fmt(r.depuis)].map(function (t) { return el('td', {}, [t]); })); }))])])])
+              el('tbody', {}, machines(D).map(function (r) { return el('tr', {}, [r.nom, fmt(r.compteur, D.cogeneration ? 0 : 2), fmt(r.faites), fmt(r.parJour, 1), fmt(r.depuis)].map(function (t) { return el('td', {}, [t]); })); }))])])])
         ]));
         dessiner(); window.scrollTo(0, y);
       }
