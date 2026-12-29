@@ -17,7 +17,8 @@
     { id: 'cc', label: 'Pompe CC', tonnage: true, pieces: [{ id: 'rotor', label: 'Rotor' }, { id: 'stator', label: 'Stator' }, { id: 'garniture', label: 'Garniture étanche' }, { id: 'cardan', label: 'Cardan' }] },
     { id: 'lobes', label: 'Pompe à Lobes', pieces: [{ id: 'lobes', label: 'Lobes' }, { id: 'garniture', label: 'Garniture étanche' }, { id: 'roulements', label: 'Roulements' }] },
     { id: 'broyeur', label: 'Broyeur', tonnage: true, pieces: [{ id: 'couteaux', label: 'Couteaux' }, { id: 'grille', label: 'Grille' }, { id: 'garniture', label: 'Garniture étanche' }] },
-    { id: 'separateur', label: 'Séparateur', pieces: [{ id: 'grille', label: 'Grille' }, { id: 'vis', label: 'Vis' }, { id: 'garniture', label: 'Garniture étanche' }] }
+    { id: 'separateur', label: 'Séparateur', pieces: [{ id: 'grille', label: 'Grille' }, { id: 'vis', label: 'Vis' }, { id: 'garniture', label: 'Garniture étanche' }] },
+    { id: 'vismelangeuse', label: 'Vis mélangeuse verticale', tonnage: true, pieces: [{ id: 'couteaux', label: 'Couteaux' }, { id: 'vidange', label: 'Vidange' }] }
   ];
   var OPERATEURS_DEFAUT = ['Adam', 'Alex', 'Benoit', 'Mathieu', 'Pierrick', 'Régis', 'Thibaut', 'Tigrou'];
   var NOM_SITE = { rotte: 'Metha de la Rotte', arraincourt: 'Arraincourt Biogaz' };

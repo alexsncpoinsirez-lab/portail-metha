@@ -891,6 +891,8 @@ body.futur .pp-form textarea { background: rgba(255,255,255,.04); }
 /* logos des fabricants + bouton HRS (comme l'appli d'origine v15) */
 .pp-carte { cursor: pointer; }
 .pp-carte-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; width: 100%; }
+/* matériel sans logo : l'étiquette passe à la ligne au lieu de pousser le bouton HRS */
+.pp-carte-tete .pp-badge { white-space: normal; min-width: 0; line-height: 1.3; font-size: 10px; padding: 4px 7px; border-radius: 10px; }
 /* plaque en alu brossé derrière les logos */
 .pp-logo { position: relative; overflow: hidden; display: inline-flex; align-items: center; border-radius: 9px; padding: 5px 8px; max-width: 70%;
   /* texture alu brossé choisie par Alex (icons/alu.jpg) */
