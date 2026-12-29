@@ -37,6 +37,16 @@
     D.cogeneration.forEach(function (r) { if (nul(r.energieHier) && nul(r.biogazHier) && nul(r.elecHier)) return; var v = new Date(ms(r.date) - JOUR).toISOString().slice(0, 10); j[v] = { date: v, energie: r.energieHier, biogaz: r.biogazHier, elec: r.elecHier, partiel: false }; });
     return Object.keys(j).sort().map(function (k) { return j[k]; });
   }
+  /* Rotte : production théorique = puissance maximale du moteur x heures écoulées (24 h, ou jusqu'à l'heure du relevé) */
+  var P_MAX = 1169; // kW
+  function production(D) {
+    var heures = {};
+    D.cogeneration.forEach(function (r) { heures[r.date] = r.heure; });
+    return parJourCogen(D).filter(function (r) { return !nul(r.energie); }).map(function (r) {
+      var m = r.partiel ? /^(\d+):(\d+)/.exec(heures[r.date] || '') : null, theo = P_MAX * (m ? +m[1] + m[2] / 60 : 24);
+      return { date: r.date, partiel: r.partiel, reel: r.energie, theo: Math.round(theo), taux: theo > 0 ? r.energie / theo * 100 : null, manque: Math.round(theo - r.energie) };
+    });
+  }
   function incorpoSimple(D) {
     return D.incorporation.map(function (r, i) { return { date: r.date, t: !nul(r.jour) ? r.jour : !nul(r.kg) ? r.kg / 1000 : null, cumul: r.total, partiel: i === D.incorporation.length - 1 }; });
   }
@@ -154,10 +164,12 @@
         };
       }
       function contenuCogen() {
-        var e = D.cogeneration[D.cogeneration.length - 1] || {}, inc = incorpoSimple(D), i = inc[inc.length - 1] || {}, jours = parJourCogen(D);
+        var e = D.cogeneration[D.cogeneration.length - 1] || {}, inc = incorpoSimple(D), i = inc[inc.length - 1] || {}, jours = parJourCogen(D), prod = production(D), pv = prod.filter(function (r) { return !r.partiel; }).slice(-1)[0] || {}, pr = prod[prod.length - 1] || {};
         return {
           phrase: ['Dernier relevé le ', el('b', {}, [jma(e.date)]), ' à ' + (e.heure || '—') + ' : ', el('b', {}, [fmt(e.puissance)]), ' kW produits.'],
           chiffres: [
+            carte('Taux de production la veille', fmt(pv.taux, 1), '%', 'Au dernier relevé : ' + fmt(pr.taux, 1) + ' %'),
+            carte('Production manquante la veille', fmt(pv.manque), 'kWh', 'Théorique : ' + fmt(pv.theo) + ' kWh'),
             carte('Énergie produite la veille', fmt(e.energieHier), 'kWh', 'Jour du relevé : ' + fmt(e.energieJour) + ' kWh'),
             carte('Biogaz consommé la veille', fmt(e.biogazHier), 'm³', 'Jour du relevé : ' + fmt(e.biogazJour) + ' m³'),
             carte('Incorporé le jour du relevé', fmt(i.t, 1), 'T', 'Total : ' + fmt(i.cumul) + ' T'),
@@ -165,11 +177,16 @@
             carte('Fonctionnement cogénération', fmt(e.heures), 'h', 'Énergie totale : ' + fmt(e.energieTotal) + ' kWh')
           ],
           courbes: [
-            graphique('Énergie produite par jour', 'En kWh. Point creux : jour du relevé, pas encore terminé.', jours, [{ c: 'energie', k: 'var(--s1)' }], 'kWh', 0),
+            graphique('Production réelle et théorique', 'En kWh. Théorique : ' + fmt(P_MAX) + ' kW en continu, soit ' + fmt(P_MAX * 24) + ' kWh par jour. Point creux : jour du relevé, compté jusqu’à l’heure du relevé.', prod, [{ c: 'reel', n: 'Réelle', k: 'var(--s1)' }, { c: 'theo', n: 'Théorique', k: 'var(--s2)' }], 'kWh', 0),
+            graphique('Taux de production par jour', 'En % du théorique. 100 % : pleine puissance toute la journée.', prod, [{ c: 'taux', k: 'var(--s1)' }], '%', 1),
             graphique('Biogaz consommé par jour', 'En m³. Point creux : jour du relevé, pas encore terminé.', jours, [{ c: 'biogaz', k: 'var(--s3)' }], 'm³', 0),
             graphique('Quantité incorporée par jour', 'En tonnes. Point creux : jour du relevé, pas encore terminé.', inc, [{ c: 't', k: 'var(--s1)' }], 'T', 1),
             graphique('Électricité consommée par jour', 'En kWh, page Cogénération. Point creux : jour du relevé, pas encore terminé.', jours, [{ c: 'elec', k: 'var(--s2)' }], 'kWh', 0)
-          ]
+          ],
+          detail: el('div', { class: 'sv-carte' }, [el('h2', {}, ['Production par jour']), el('p', { class: 'petit' }, ['Les 31 dernières journées, de la plus récente à la plus ancienne.']),
+            el('div', { class: 'sv-defile' }, [el('table', { class: 'sv-table' }, [
+              el('thead', {}, [el('tr', {}, ['Jour', 'Réel (kWh)', 'Théorique (kWh)', 'Taux (%)', 'Manque (kWh)'].map(function (t) { return el('th', {}, [t]); }))]),
+              el('tbody', {}, prod.slice(-31).reverse().map(function (r) { return el('tr', {}, [jma(r.date) + (r.partiel ? ' (au relevé)' : ''), fmt(r.reel), fmt(r.theo), fmt(r.taux, 1), fmt(r.manque)].map(function (t) { return el('td', {}, [t]); })); }))])])])
         };
       }
       function afficher() {
@@ -182,6 +199,7 @@
           el('div', { class: 'sv-tete' }, [el('p', {}, C.phrase), sel]),
           el('div', { class: 'sv-chiffres' }, C.chiffres),
           el('div', { class: 'sv-duo' }, C.courbes),
+          C.detail || null,
           el('div', { class: 'sv-carte' }, [el('h2', {}, ['Heures machine']),
             el('p', { class: 'petit' }, ['Relevé du ' + jma(h && h.date) + ', comparé à celui du ' + jma(p && p.date) + '. Dernière colonne : depuis la dernière intervention notée dans « Suivi des pompes ».']),
             el('div', { class: 'sv-defile' }, [el('table', { class: 'sv-table' }, [
