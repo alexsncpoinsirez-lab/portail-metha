@@ -92,6 +92,18 @@ var PORTAIL_CONFIG = {
       ]
     },
     {
+      id: 'modes',
+      nom: 'Modes opératoires',
+      sousTitre: 'Vidéos d’entretien, étape par étape',
+      couleur: '#0f6b6b',   // bleu-vert foncé
+      neon: '#3fe0d0',
+      local: true,          // pas de serveur : absent des Réglages
+      apiUrl: '',
+      outils: [
+        { id: 'modes', nom: 'Modes opératoires', description: 'Vidéos : nettoyage du séparateur Bauer (cas courant, grille dure)', icone: 'modes', type: 'interne', module: 'modes' }
+      ]
+    },
+    {
       id: 'taches',
       nom: 'Tâches',
       sousTitre: 'Toutes les équipes — tableau de tâches',

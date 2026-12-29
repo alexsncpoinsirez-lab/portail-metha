@@ -458,6 +458,7 @@
     carnet: '<path d="M5 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM8 3v18M11 8h5M11 12h5M11 16h3"/>',
     micro: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
     karcher: '<path d="M3 9h9l2 2h4v3h-4l-2 2H9l-1 4H5l1-4H3z"/><path d="M18 12.5h3"/>',
+    modes: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9l5 3-5 3z"/>',
     fleche: '<path d="M9 5l7 7-7 7"/>'
   };
   function icone(nom, taille) {
