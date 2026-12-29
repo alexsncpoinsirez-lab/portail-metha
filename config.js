@@ -50,6 +50,7 @@ var PORTAIL_CONFIG = {
       outils: [
         { id: 'carnet-arr', nom: 'Carnet d’interventions', description: 'Toutes les interventions du site : saisie dictée, recherche, onglets Maint', icone: 'carnet', type: 'interne', module: 'carnet' },
         { id: 'assistant-arr', nom: 'Assistant maintenance', description: 'Questions écrites ou dictées sur les interventions, aide au diagnostic (IA)', icone: 'assistant', type: 'interne', module: 'assistant' },
+        { id: 'suivi-arr', nom: 'Tableau de bord', description: 'CH4, électricité, incorporation et heures machine : courbes du relevé quotidien', icone: 'courbes', type: 'interne', module: 'suivi' },
         {
           id: 'ronde-arraincourt',
           nom: 'Ronde journalière Métha 2',

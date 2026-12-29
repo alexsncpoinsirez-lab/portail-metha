@@ -1601,3 +1601,37 @@ body.futur .st-autreq { color: #d7a6f0; }
 .as-histo-item.nouvelle { font-weight: 700; color: var(--accent); }
 @media (min-width: 700px) { .as-cadre.histo-ouvert { grid-template-columns: 200px 1fr; } .as-histo-item { font-size: 12px; } }
 .as-voix-envoyer { margin-top: 4px; min-width: 220px; }
+
+/* ---------- Tableau de bord (suivi.js) ---------- */
+.sv { display: grid; gap: 14px; }
+.sv > *, .sv-duo > *, .sv-chiffres > * { min-width: 0; }
+.sv-tete { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.sv-tete p { margin: 0; }
+.sv-tete select { width: auto; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte); font: inherit; }
+body.futur .sv-tete select option { background: #0b1220; color: #e6f1ff; }
+.sv-carte { background: var(--surface); border: 1px solid var(--bord); border-radius: 14px; padding: 14px; }
+.sv-carte h2 { font-size: 16px; margin: 0 0 4px; }
+.sv-carte p.petit { margin: 0 0 10px; }
+.sv-chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.sv-lib { font-size: 13px; color: var(--texte-2); }
+.sv-val { font-size: 24px; font-weight: 750; font-variant-numeric: tabular-nums; margin: 4px 0; }
+.sv-val small { font-size: 13px; font-weight: 500; color: var(--texte-2); }
+.sv-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.sv-graph { position: relative; min-height: 220px; }
+.sv-graph svg { display: block; touch-action: pan-y; }
+.sv-graph text { font-size: 12px; fill: var(--texte-2); }
+.sv-grille { stroke: var(--bord); }
+.sv-trait { stroke: var(--texte-2); stroke-dasharray: 3 3; }
+.sv-ligne { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.sv-point { stroke-width: 2; }
+.sv-creux { fill: #fff; }
+@media (prefers-color-scheme: dark) { .sv-creux { fill: #17211b; } }
+body.futur .sv-creux { fill: #0b1220; }
+.sv-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 6px; }
+.sv-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.sv-bulle { position: absolute; top: 0; left: 0; pointer-events: none; background: #0b1220; color: #e6f1ff; border-radius: 8px; padding: 8px 10px; font-size: 13px; white-space: nowrap; z-index: 2; }
+.sv-defile { overflow-x: auto; }
+.sv-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sv-table th, .sv-table td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--bord); white-space: nowrap; }
+.sv-table th { font-size: 12px; color: var(--texte-2); }
+.sv-table th:first-child, .sv-table td:first-child { text-align: left; }
