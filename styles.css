@@ -1598,3 +1598,4 @@ body.futur .st-autreq { color: #d7a6f0; }
 .as-histo-item.active { border-color: var(--accent); }
 .as-histo-item.nouvelle { font-weight: 700; color: var(--accent); }
 @media (min-width: 700px) { .as-cadre.histo-ouvert { grid-template-columns: 200px 1fr; } .as-histo-item { font-size: 12px; } }
+.as-voix-envoyer { margin-top: 4px; min-width: 220px; }

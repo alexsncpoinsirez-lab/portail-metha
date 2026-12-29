@@ -16,10 +16,12 @@
   ];
   var Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-  /* ---------- Écoute patiente (28/12/2026) ----------
-     Le micro attend la fin de la phrase (2,5 s sans parler) au lieu de couper au premier blanc ;
-     si Chrome coupe trop tôt, l'écoute repart toute seule et le texte s'ajoute. */
-  var SILENCE_MS = 2500, ATTENTE_DEBUT_MS = 8000;
+  /* ---------- Écoute (29/12/2026) : c'est TOI qui décides quand tu as fini ----------
+     Le micro reste ouvert pendant les pauses. Pour envoyer : dire « c'est parti » à la fin,
+     ou toucher le bouton ✓. Les réponses courtes (oui, non, merci…) partent seules après 1,2 s.
+     Sécurité : arrêt après 25 s sans parole (8 s s'il n'y a rien du tout). */
+  var SILENCE_COURT_MS = 1200, SILENCE_MAX_MS = 25000, ATTENTE_DEBUT_MS = 15000;
+  var MOT_FIN = /[\s,.;!]*\bc\s*['’]?\s*est\s+parti[e]?s?[\s.!]*$/i;
   function ecoutePatiente(o) {
     var R = window.SpeechRecognition || window.webkitSpeechRecognition;
     var acquis = '', courant = '', voulu = false, derniere = 0, debut = Date.now(), minut = null, reco = null, fini = false, erreur = '';
@@ -35,30 +37,39 @@
       }
       return l.join(' ');
     }
-    function minuterie() { clearTimeout(minut); minut = setTimeout(function () { voulu = true; try { if (reco) reco.stop(); } catch (e) {} }, SILENCE_MS); }
+    function arreter() { if (!voulu) { acquis = texte(); courant = ''; } voulu = true; clearTimeout(minut); try { if (reco) reco.stop(); } catch (e) {} }
+    function minuterie(ms) { clearTimeout(minut); minut = setTimeout(arreter, ms); }
     function demarrer() {
       reco = new R(); reco.lang = 'fr-FR'; reco.interimResults = true; reco.continuous = true;
-      reco.onresult = function (e) { courant = fusion(e.results); derniere = Date.now(); minuterie(); if (o.onTexte) o.onTexte(texte()); };
-      reco.onerror = function (e) { erreur = e.error || ''; if (/not-allowed|service-not-allowed|network|aborted|audio-capture/.test(erreur)) voulu = true; };
+      reco.onresult = function (e) {
+        if (voulu) return;
+        courant = fusion(e.results); derniere = Date.now();
+        var t = texte();
+        if (MOT_FIN.test(t)) { acquis = t.replace(MOT_FIN, '').trim(); courant = ''; if (o.onTexte) o.onTexte(acquis); arreter(); return; }
+        minuterie(o.court && o.court.test(t) ? SILENCE_COURT_MS : SILENCE_MAX_MS);
+        if (o.onTexte) o.onTexte(t);
+      };
+      reco.onerror = function (e) { erreur = e.error || ''; if (/not-allowed|service-not-allowed|network|audio-capture/.test(erreur)) voulu = true; };
       reco.onend = function () {
-        reco = null; acquis = texte(); courant = '';
+        reco = null;
+        if (!voulu) acquis = texte();
+        courant = '';
         var t = Date.now();
-        var encore = !voulu && !fini && (acquis ? t - derniere < SILENCE_MS : t - debut < ATTENTE_DEBUT_MS);
+        var encore = !voulu && !fini && (acquis ? t - derniere < SILENCE_MAX_MS : t - debut < ATTENTE_DEBUT_MS);
         if (encore && (!o.actif || o.actif())) { try { demarrer(); return; } catch (e) {} }
         clearTimeout(minut);
         if (fini) return;
         fini = true;
-        if (o.onFin) o.onFin(acquis, erreur);
+        if (o.onFin) o.onFin(acquis.replace(MOT_FIN, '').trim(), erreur);
       };
       reco.start();
     }
     demarrer();
     return {
-      stop: function () { voulu = true; clearTimeout(minut); try { if (reco) reco.stop(); else if (!fini) { fini = true; if (o.onFin) o.onFin(texte(), ''); } } catch (e) {} },
+      stop: function () { if (reco) { arreter(); } else if (!fini) { fini = true; clearTimeout(minut); if (o.onFin) o.onFin(texte(), ''); } },
       annuler: function () { fini = true; voulu = true; clearTimeout(minut); try { if (reco) reco.abort(); } catch (e) {} }
     };
   }
-
 
   function fmtDate(s) { var d = s ? new Date(s) : null; return d && !isNaN(d) ? d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : String(s || '—'); }
   function fmtNb(v) { var n = PM.nombre(v); return n === null || isNaN(n) ? String(v || '') : Math.round(n).toLocaleString('fr-FR'); }
@@ -166,15 +177,17 @@
       function majVoix() {
         if (etatVoix && etatVoix !== 'pause') garderEcran();
         var z = vue.querySelector('.as-voix-etat'), m = vue.querySelector('.as-voix-micro');
-        var txt = { ecoute: 'Je t’écoute…', reflexion: 'Je réfléchis…', parle: 'Je réponds…', pause: 'En pause : touche le micro pour parler' }[etatVoix] || 'Touche le micro pour parler';
+        var txt = { ecoute: 'Je t’écoute… dis « c’est parti » ou touche ✓ quand tu as fini', reflexion: 'Je réfléchis…', parle: 'Je réponds…', pause: 'En pause : touche le micro pour parler' }[etatVoix] || 'Touche le micro pour parler';
         if (z) z.textContent = txt;
         if (m) m.className = 'as-voix-micro ' + (etatVoix || 'pause');
+        var b = vue.querySelector('.as-voix-envoyer'); if (b) b.style.display = etatVoix === 'ecoute' ? '' : 'none';
       }
       function ecouterML() {
         if (!Reco || recoML || enCours) return;
         try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
         try {
           recoML = ecoutePatiente({ actif: actif,
+            court: /^(oui|ouais|ok|okay|non|annule|annuler|merci|stop|d['’]accord|vas-y|c['’]est bon|c['’]est tout|parfait|exact|valide|confirme)\b.{0,12}$/i,
             onTexte: function (t) { var c = vue.querySelector('.as-champ'); if (c) c.value = t; },
             onFin: function (t, err) {
               recoML = null;
@@ -278,7 +291,8 @@
               boucle = true; ecouterML();
             } }, [PM.icone('micro', 40)]),
             el('div', { class: 'as-voix-etat' }, ['']),
-            el('div', { class: 'petit' }, ['Parle normalement. Pour enregistrer, il relit et attend ton « oui ». Dis « merci » pour arrêter.'])
+            el('button', { type: 'button', class: 'btn-principal as-voix-envoyer', style: 'display:none', onclick: function () { if (recoML) recoML.stop(); } }, ['✓ J’ai fini, envoie']),
+            el('div', { class: 'petit' }, ['Prends ton temps : il attend que tu dises « c’est parti » (ou que tu touches ✓). Pour enregistrer, il relit et attend ton « oui ». Dis « merci » pour arrêter.'])
           ]));
         }
 
