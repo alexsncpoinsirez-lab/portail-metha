@@ -68,6 +68,25 @@
     });
   }
 
+  /* évolution entre les deux dernières valeurs connues ; points = écart en points au lieu d'un pourcentage */
+  function evolution(rows, c, points) {
+    var l = rows.filter(function (r) { return !nul(r[c]); }), a = l[l.length - 2], b = l[l.length - 1];
+    if (!a || (!points && !a[c])) return null;
+    var e = points ? b[c] - a[c] : (b[c] - a[c]) / Math.abs(a[c]) * 100, plat = Math.abs(e) < .05;
+    return (plat ? '= stable' : (e > 0 ? '▲ +' : '▼ −') + fmt(Math.abs(e), 1) + (points ? ' pt' : ' %')) + ' vs ' + jma(a.date).slice(0, 5);
+  }
+  function terminees(rows) { return rows.filter(function (r) { return !r.partiel; }); }
+  /* courbe lissée qui passe par tous les points sans jamais les dépasser (cubique monotone) */
+  function lisse(P) {
+    var n = P.length, d = 'M' + P[0][0].toFixed(1) + ',' + P[0][1].toFixed(1), p = [], t = [], i;
+    for (i = 0; i < n - 1; i++) p.push((P[i + 1][1] - P[i][1]) / (P[i + 1][0] - P[i][0]));
+    for (i = 0; i < n; i++) t.push(i === 0 ? p[0] || 0 : i === n - 1 ? p[n - 2] : p[i - 1] * p[i] <= 0 ? 0 : 2 * p[i - 1] * p[i] / (p[i - 1] + p[i]));
+    for (i = 0; i < n - 1; i++) { var h = (P[i + 1][0] - P[i][0]) / 3;
+      d += 'C' + [P[i][0] + h, P[i][1] + t[i] * h, P[i + 1][0] - h, P[i + 1][1] - t[i + 1] * h, P[i + 1][0], P[i + 1][1]].map(function (v) { return v.toFixed(1); }).join(','); }
+    return d;
+  }
+  var numero = 0;
+
   function courbe(boite, tout, series, unite, dec, periode, libelle) {
     boite.innerHTML = '';
     var rows = tout.filter(function (r) { return series.some(function (s) { return !nul(r[s.c]); }); });
@@ -93,10 +112,17 @@
     var saut = Math.max(1, Math.ceil(46 / ((W - g - 40) / ((t1 - t0) / JOUR)))), der = ms(rows[rows.length - 1].date);
     rows.forEach(function (r) { if (Math.round((der - ms(r.date)) / JOUR) % saut === 0) svg('text', { x: x(r), y: H - 8, 'text-anchor': 'middle' }, s0).textContent = r.date.slice(8, 10) + '/' + r.date.slice(5, 7); });
     var trait = svg('line', { y1: haut, y2: bas, x1: 0, x2: 0, class: 'sv-trait', visibility: 'hidden' }, s0);
-    series.forEach(function (s) {
+    series.forEach(function (s, rang) {
       var pts = rows.filter(function (r) { return !nul(r[s.c]); });
-      svg('path', { d: pts.map(function (r, i) { return (i ? 'L' : 'M') + x(r).toFixed(1) + ',' + y(r[s.c]).toFixed(1); }).join(''), style: 'stroke:' + s.k, class: 'sv-ligne' }, s0);
-      (rows.length > 62 ? pts.slice(-1) : pts).forEach(function (r) { svg('circle', { cx: x(r), cy: y(r[s.c]), r: 4, class: 'sv-point' + (r.partiel ? ' sv-creux' : ''), style: 'stroke:' + s.k + (r.partiel ? '' : ';fill:' + s.k) }, s0); });
+      if (!pts.length) return;
+      var P = pts.map(function (r) { return [x(r), y(r[s.c])]; }), trace = lisse(P);
+      if (rang === 0 && P.length > 1) {
+        var id = 'sv-deg-' + (++numero), deg = svg('linearGradient', { id: id, x1: 0, y1: 0, x2: 0, y2: 1 }, svg('defs', {}, s0));
+        svg('stop', { offset: 0, style: 'stop-color:' + s.k + ';stop-opacity:.42' }, deg); svg('stop', { offset: 1, style: 'stop-color:' + s.k + ';stop-opacity:0' }, deg);
+        svg('path', { d: trace + 'L' + P[P.length - 1][0].toFixed(1) + ',' + bas + 'L' + P[0][0].toFixed(1) + ',' + bas + 'Z', fill: 'url(#' + id + ')' }, s0);
+      }
+      svg('path', { d: trace, style: 'stroke:' + s.k, class: 'sv-ligne' + (s.tirets ? ' sv-tirets' : '') }, s0);
+      (s.tirets && P.length > 1 ? [] : rows.length > 62 ? pts.slice(-1) : pts).forEach(function (r) { svg('circle', { cx: x(r), cy: y(r[s.c]), r: 4, class: 'sv-point' + (r.partiel ? ' sv-creux' : ''), style: 'stroke:' + s.k + (r.partiel ? '' : ';fill:' + s.k) }, s0); });
     });
     var bulle = el('div', { class: 'sv-bulle', hidden: 'hidden' }); boite.appendChild(bulle);
     function montrer(ev) {
@@ -136,13 +162,13 @@
           if (!D) erreur(e.message); else PM.toast((PM.raison ? PM.raison(e) : 'Hors ligne') + ' : données du dernier chargement', 4000);
         });
       }
-      function carte(titre, valeur, unite, detail) {
-        return el('div', { class: 'sv-carte' }, [el('div', { class: 'sv-lib' }, [titre]), el('div', { class: 'sv-val' }, [valeur, el('small', {}, [' ' + unite])]), el('div', { class: 'petit' }, [detail])]);
+      function carte(couleur, titre, valeur, unite, detail, evo) {
+        return el('div', { class: 'sv-tuile sv-t-' + couleur }, [el('div', { class: 'sv-lib' }, [titre]), el('div', { class: 'sv-val' }, [valeur, el('small', {}, [' ' + unite])]), evo ? el('div', { class: 'sv-evo' }, [evo]) : null, el('div', { class: 'sv-det' }, [detail])]);
       }
       function graphique(titre, note, rows, series, unite, dec) {
         var boite = el('div', { class: 'sv-graph' });
         dessins.push(function () { courbe(boite, rows, series, unite, dec, periode, titre); });
-        return el('div', { class: 'sv-carte' }, [el('h2', {}, [titre]), el('p', { class: 'petit' }, [note]),
+        return el('div', { class: 'sv-carte sv-courbe' }, [el('h2', {}, [titre]), el('p', { class: 'petit' }, [note]),
           series.length > 1 ? el('div', { class: 'sv-leg petit' }, series.map(function (s) { return el('span', {}, [el('i', { style: 'background:' + s.k }), s.n]); })) : null, boite]);
       }
       function contenuEpurateur() {
@@ -150,16 +176,16 @@
         return {
           phrase: ['Dernier relevé le ', el('b', {}, [jma(e.date)]), ' à ' + (e.heure || '—') + ' : injection à ', el('b', {}, [fmt(e.debit)]), ' Nm³/h.'],
           chiffres: [
-            carte('CH4 produit la veille', fmt(e.ch4Hier), 'Nm³', 'Jour du relevé : ' + fmt(e.ch4Jour) + ' Nm³'),
-            carte('Biométhane injecté ce mois', fmt(e.injMois), 'Nm³', 'Total : ' + fmt(e.injTotal) + ' Nm³'),
-            carte('Incorporé, les deux', fmt(i.total, 1), 'T', 'Incorpo 1 : ' + fmt(i.i1, 1) + ' T · Incorpo 2 : ' + fmt(i.i2, 1) + ' T'),
-            carte('Électricité la veille', fmt(e.elecHier), 'kWh', 'Jour du relevé : ' + fmt(e.elecJour) + ' kWh'),
-            carte('Fonctionnement épurateur', fmt(e.heures), 'h', 'Puissance au relevé : ' + fmt(e.puissance, 1) + ' kW')
+            carte('vert', 'CH4 produit la veille', fmt(e.ch4Hier), 'Nm³', 'Jour du relevé : ' + fmt(e.ch4Jour) + ' Nm³', evolution(terminees(jours), 'ch4')),
+            carte('cyan', 'Biométhane injecté ce mois', fmt(e.injMois), 'Nm³', 'Total : ' + fmt(e.injTotal) + ' Nm³'),
+            carte('orange', 'Incorporé, les deux', fmt(i.total, 1), 'T', 'Incorpo 1 : ' + fmt(i.i1, 1) + ' T · Incorpo 2 : ' + fmt(i.i2, 1) + ' T', evolution(inc, 'total')),
+            carte('violet', 'Électricité la veille', fmt(e.elecHier), 'kWh', 'Jour du relevé : ' + fmt(e.elecJour) + ' kWh', evolution(terminees(jours), 'elec')),
+            carte('gris', 'Fonctionnement épurateur', fmt(e.heures), 'h', 'Puissance au relevé : ' + fmt(e.puissance, 1) + ' kW')
           ],
           courbes: [
-            graphique('CH4 produit par jour', 'En Nm³. Point creux : jour du relevé, pas encore terminé.', jours, [{ c: 'ch4', k: 'var(--s1)' }], 'Nm³', 0),
-            graphique('Quantité incorporée par jour', 'En tonnes. Point creux : jour du relevé, pas encore terminé.', inc, [{ c: 'i1', n: 'Incorpo 1', k: 'var(--s1)' }, { c: 'i2', n: 'Incorpo 2', k: 'var(--s3)' }, { c: 'total', n: 'Les deux', k: 'var(--s2)' }], 'T', 1),
-            graphique('Électricité consommée par jour', 'En kWh, page Épurateur. Point creux : jour du relevé, pas encore terminé.', jours, [{ c: 'elec', k: 'var(--s2)' }], 'kWh', 0)
+            graphique('CH4 produit par jour', 'En Nm³. Point creux : jour du relevé, pas encore terminé.', jours, [{ c: 'ch4', k: 'var(--sv-vert)' }], 'Nm³', 0),
+            graphique('Quantité incorporée par jour', 'En tonnes. Point creux : jour du relevé, pas encore terminé.', inc, [{ c: 'i1', n: 'Incorpo 1', k: 'var(--sv-cyan)' }, { c: 'i2', n: 'Incorpo 2', k: 'var(--sv-vert)' }, { c: 'total', n: 'Les deux', k: 'var(--sv-orange)' }], 'T', 1),
+            graphique('Électricité consommée par jour', 'En kWh, page Épurateur. Point creux : jour du relevé, pas encore terminé.', jours, [{ c: 'elec', k: 'var(--sv-violet)' }], 'kWh', 0)
           ]
         };
       }
@@ -168,20 +194,20 @@
         return {
           phrase: ['Dernier relevé le ', el('b', {}, [jma(e.date)]), ' à ' + (e.heure || '—') + ' : ', el('b', {}, [fmt(e.puissance)]), ' kW produits.'],
           chiffres: [
-            carte('Taux de production la veille', fmt(pv.taux, 1), '%', 'Au dernier relevé : ' + fmt(pr.taux, 1) + ' %'),
-            carte('Production manquante la veille', fmt(pv.manque), 'kWh', 'Théorique : ' + fmt(pv.theo) + ' kWh'),
-            carte('Énergie produite la veille', fmt(e.energieHier), 'kWh', 'Jour du relevé : ' + fmt(e.energieJour) + ' kWh'),
-            carte('Biogaz consommé la veille', fmt(e.biogazHier), 'm³', 'Jour du relevé : ' + fmt(e.biogazJour) + ' m³'),
-            carte('Incorporé le jour du relevé', fmt(i.t, 1), 'T', 'Total : ' + fmt(i.cumul) + ' T'),
-            carte('Électricité la veille', fmt(e.elecHier), 'kWh', 'Jour du relevé : ' + fmt(e.elecJour) + ' kWh'),
-            carte('Fonctionnement cogénération', fmt(e.heures), 'h', 'Énergie totale : ' + fmt(e.energieTotal) + ' kWh')
+            carte('bleu', 'Taux de production la veille', fmt(pv.taux, 1), '%', 'Au dernier relevé : ' + fmt(pr.taux, 1) + ' %', evolution(terminees(prod), 'taux', true)),
+            carte('rose', 'Production manquante la veille', fmt(pv.manque), 'kWh', 'Théorique : ' + fmt(pv.theo) + ' kWh', evolution(terminees(prod), 'manque')),
+            carte('cyan', 'Énergie produite la veille', fmt(e.energieHier), 'kWh', 'Jour du relevé : ' + fmt(e.energieJour) + ' kWh', evolution(terminees(jours), 'energie')),
+            carte('vert', 'Biogaz consommé la veille', fmt(e.biogazHier), 'm³', 'Jour du relevé : ' + fmt(e.biogazJour) + ' m³', evolution(terminees(jours), 'biogaz')),
+            carte('orange', 'Incorporé le jour du relevé', fmt(i.t, 1), 'T', 'Total : ' + fmt(i.cumul) + ' T', evolution(inc, 't')),
+            carte('violet', 'Électricité la veille', fmt(e.elecHier), 'kWh', 'Jour du relevé : ' + fmt(e.elecJour) + ' kWh', evolution(terminees(jours), 'elec')),
+            carte('gris', 'Fonctionnement cogénération', fmt(e.heures), 'h', 'Énergie totale : ' + fmt(e.energieTotal) + ' kWh')
           ],
           courbes: [
-            graphique('Production réelle et théorique', 'En kWh. Théorique : ' + fmt(P_MAX) + ' kW en continu, soit ' + fmt(P_MAX * 24) + ' kWh par jour. Point creux : jour du relevé, compté jusqu’à l’heure du relevé.', prod, [{ c: 'reel', n: 'Réelle', k: 'var(--s1)' }, { c: 'theo', n: 'Théorique', k: 'var(--s2)' }], 'kWh', 0),
-            graphique('Taux de production par jour', 'En % du théorique. 100 % : pleine puissance toute la journée.', prod, [{ c: 'taux', k: 'var(--s1)' }], '%', 1),
-            graphique('Biogaz consommé par jour', 'En m³. Point creux : jour du relevé, pas encore terminé.', jours, [{ c: 'biogaz', k: 'var(--s3)' }], 'm³', 0),
-            graphique('Quantité incorporée par jour', 'En tonnes. Point creux : jour du relevé, pas encore terminé.', inc, [{ c: 't', k: 'var(--s1)' }], 'T', 1),
-            graphique('Électricité consommée par jour', 'En kWh, page Cogénération. Point creux : jour du relevé, pas encore terminé.', jours, [{ c: 'elec', k: 'var(--s2)' }], 'kWh', 0)
+            graphique('Production réelle et théorique', 'En kWh. Théorique : ' + fmt(P_MAX) + ' kW en continu, soit ' + fmt(P_MAX * 24) + ' kWh par jour. Point creux : jour du relevé, compté jusqu’à l’heure du relevé.', prod, [{ c: 'reel', n: 'Réelle', k: 'var(--sv-cyan)' }, { c: 'theo', n: 'Théorique', tirets: true, k: 'var(--sv-orange)' }], 'kWh', 0),
+            graphique('Taux de production par jour', 'En % du théorique. 100 % : pleine puissance toute la journée.', prod, [{ c: 'taux', k: 'var(--sv-bleu)' }], '%', 1),
+            graphique('Biogaz consommé par jour', 'En m³. Point creux : jour du relevé, pas encore terminé.', jours, [{ c: 'biogaz', k: 'var(--sv-vert)' }], 'm³', 0),
+            graphique('Quantité incorporée par jour', 'En tonnes. Point creux : jour du relevé, pas encore terminé.', inc, [{ c: 't', k: 'var(--sv-orange)' }], 'T', 1),
+            graphique('Électricité consommée par jour', 'En kWh, page Cogénération. Point creux : jour du relevé, pas encore terminé.', jours, [{ c: 'elec', k: 'var(--sv-violet)' }], 'kWh', 0)
           ],
           detail: el('div', { class: 'sv-carte' }, [el('h2', {}, ['Production par jour']), el('p', { class: 'petit' }, ['Les 31 dernières journées, de la plus récente à la plus ancienne.']),
             el('div', { class: 'sv-defile' }, [el('table', { class: 'sv-table' }, [

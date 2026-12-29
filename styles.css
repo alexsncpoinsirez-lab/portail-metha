@@ -1635,3 +1635,24 @@ body.futur .sv-creux { fill: #0b1220; }
 .sv-table th, .sv-table td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--bord); white-space: nowrap; }
 .sv-table th { font-size: 12px; color: var(--texte-2); }
 .sv-table th:first-child, .sv-table td:first-child { text-align: left; }
+/* Tableau de bord : tuiles en dégradé et courbes lissées, couleurs du portail */
+.sv { --sv-cyan: #0b7fa8; --sv-bleu: #2a6fd6; --sv-vert: #16875f; --sv-orange: #b9600c; --sv-violet: #7a45c9; }
+@media (prefers-color-scheme: dark) { .sv { --sv-cyan: #38c8ee; --sv-bleu: #5b9bff; --sv-vert: #22c790; --sv-orange: #ffb547; --sv-violet: #b18cff; } }
+body.futur .sv { --sv-cyan: #38e1ff; --sv-bleu: #5b9bff; --sv-vert: #22e3a1; --sv-orange: #ffb547; --sv-violet: #b18cff; }
+.sv-chiffres { display: flex; flex-wrap: wrap; }
+.sv-tuile { flex: 1 1 150px; border-radius: 14px; padding: 12px 14px; color: #fff; box-shadow: var(--ombre); }
+.sv-tuile .sv-lib { color: #fff; font-weight: 600; line-height: 1.25; }
+.sv-tuile .sv-val { font-size: 27px; line-height: 1.15; margin: 6px 0 4px; }
+.sv-tuile .sv-val small { color: #fff; }
+.sv-evo { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sv-det { font-size: 12px; margin-top: 2px; color: rgba(255,255,255,.92); }
+.sv-t-bleu { background: linear-gradient(120deg, #123a8c, #2563c9); }
+.sv-t-cyan { background: linear-gradient(120deg, #0a4c6e, #0b769c); }
+.sv-t-vert { background: linear-gradient(120deg, #0a5a48, #0d7f5a); }
+.sv-t-orange { background: linear-gradient(120deg, #8a3d08, #b45309); }
+.sv-t-violet { background: linear-gradient(120deg, #4a2a9c, #7c42c4); }
+.sv-t-rose { background: linear-gradient(120deg, #8c1d4d, #c02c5c); }
+.sv-t-gris { background: linear-gradient(120deg, #26364d, #47607f); }
+.sv-duo > .sv-courbe:first-child { grid-column: 1 / -1; }
+.sv-tirets { stroke-dasharray: 7 6; stroke-width: 2; }
+@media (max-width: 480px) { .sv-chiffres { gap: 10px; } .sv-tuile { flex-basis: 140px; padding: 11px 12px; } .sv-tuile .sv-val { font-size: 23px; } }
