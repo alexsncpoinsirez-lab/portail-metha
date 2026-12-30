@@ -102,7 +102,7 @@ var PORTAIL_CONFIG = {
       local: true,          // pas de serveur : absent des Réglages
       apiUrl: '',
       outils: [
-        { id: 'modes', nom: 'Modes opératoires', description: 'Vidéos : nettoyage du séparateur Bauer (cas courant, grille dure)', icone: 'modes', type: 'interne', module: 'modes' }
+        { id: 'modes', nom: 'Modes opératoires', description: 'Vidéos d’entretien classées par site', icone: 'modes', type: 'interne', module: 'modes' }
       ]
     },
     {
