@@ -17,7 +17,9 @@
     { id: 'cc', label: 'Pompe CC', tonnage: true, pieces: [{ id: 'rotor', label: 'Rotor' }, { id: 'stator', label: 'Stator' }, { id: 'garniture', label: 'Garniture étanche' }, { id: 'cardan', label: 'Cardan' }] },
     { id: 'lobes', label: 'Pompe à Lobes', pieces: [{ id: 'lobes', label: 'Lobes' }, { id: 'garniture', label: 'Garniture étanche' }, { id: 'roulements', label: 'Roulements' }] },
     { id: 'broyeur', label: 'Broyeur', tonnage: true, pieces: [{ id: 'couteaux', label: 'Couteaux' }, { id: 'grille', label: 'Grille' }, { id: 'garniture', label: 'Garniture étanche' }] },
-    { id: 'separateur', label: 'Séparateur', pieces: [{ id: 'grille', label: 'Grille' }, { id: 'vis', label: 'Vis' }, { id: 'garniture', label: 'Garniture étanche' }] }
+    { id: 'separateur', label: 'Séparateur', pieces: [{ id: 'grille', label: 'Grille' }, { id: 'vis', label: 'Vis' }, { id: 'garniture', label: 'Garniture étanche' }] },
+    { id: 'vismelangeuse', label: 'Vis mélangeuse verticale', tonnage: true, pieces: [{ id: 'couteaux', label: 'Couteaux' }, { id: 'vidange', label: 'Vidange' }] },
+    { id: 'vishorizontale', label: 'Vis horizontale', tonnage: true, pieces: [{ id: 'vis', label: 'Vis' }, { id: 'vidange', label: 'Vidange' }] }
   ];
   var OPERATEURS_DEFAUT = ['Adam', 'Alex', 'Benoit', 'Mathieu', 'Pierrick', 'Régis', 'Thibaut', 'Tigrou'];
   var NOM_SITE = { rotte: 'Metha de la Rotte', arraincourt: 'Arraincourt Biogaz' };
@@ -356,6 +358,21 @@
         }
         selOp.addEventListener('change', function () { champAutre.hidden = selOp.value !== '__autre__'; });
 
+        // Nouvelle intervention : heures pré-remplies avec le relevé HRS s'il date du jour choisi ou de la veille
+        var heuresAuto = '', infoAuto = el('p', { class: 'petit pp-aide', hidden: 'hidden' });
+        function preRemplirHeures() {
+          if (iv || (inH.value !== '' && inH.value !== heuresAuto)) return; // saisie à la main : on n'y touche pas
+          var ecart = e.dateReleve && inDate.value ? Math.round((new Date(inDate.value + 'T12:00:00Z') - new Date(e.dateReleve + 'T12:00:00Z')) / 86400000) : -1;
+          var ok = e.horametreActuel !== null && e.horametreActuel !== undefined && ecart >= 0 && ecart <= 1 &&
+            (e.horametre === null || e.horametre === undefined || e.horametreActuel >= e.horametre);
+          heuresAuto = ok ? String(e.horametreActuel).replace('.', ',') : '';
+          inH.value = heuresAuto;
+          infoAuto.textContent = ok ? 'Heures remplies avec le relevé du ' + fmtDateFR(e.dateReleve) + ' — corrige-les si tu as lu le compteur.' : '';
+          infoAuto.hidden = !ok;
+        }
+        inDate.addEventListener('change', preRemplirHeures);
+        preRemplirHeures();
+
         var liste = interventionsDe(E, e.id);
         var der = liste[liste.length - 1];
         var aide = iv ? 'Vous modifiez une intervention déjà enregistrée. Les compteurs saisis restent des relevés cumulés.'
@@ -414,6 +431,7 @@
           champAutre,
           el('div', { class: 'pp-deux' }, champsCompteurs),
           t && t.tonnage ? el('div', { class: 'champ' }, [el('label', { for: 'pp-t' }, ['Tonnage traité (T) — compteur cumulé, facultatif']), inT]) : null,
+          infoAuto,
           el('p', { class: 'petit pp-aide' }, [aide]),
           el('div', { class: 'champ' }, [el('label', {}, ['Pièces remplacées']), pieces]),
           el('div', { class: 'champ' }, [el('label', { for: 'pp-com' }, ['Commentaire (facultatif)']), inCom]),

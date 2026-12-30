@@ -891,6 +891,8 @@ body.futur .pp-form textarea { background: rgba(255,255,255,.04); }
 /* logos des fabricants + bouton HRS (comme l'appli d'origine v15) */
 .pp-carte { cursor: pointer; }
 .pp-carte-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; width: 100%; }
+/* matériel sans logo : l'étiquette passe à la ligne au lieu de pousser le bouton HRS */
+.pp-carte-tete .pp-badge { white-space: normal; min-width: 0; line-height: 1.3; font-size: 10px; padding: 4px 7px; border-radius: 10px; }
 /* plaque en alu brossé derrière les logos */
 .pp-logo { position: relative; overflow: hidden; display: inline-flex; align-items: center; border-radius: 9px; padding: 5px 8px; max-width: 70%;
   /* texture alu brossé choisie par Alex (icons/alu.jpg) */
@@ -1599,3 +1601,66 @@ body.futur .st-autreq { color: #d7a6f0; }
 .as-histo-item.nouvelle { font-weight: 700; color: var(--accent); }
 @media (min-width: 700px) { .as-cadre.histo-ouvert { grid-template-columns: 200px 1fr; } .as-histo-item { font-size: 12px; } }
 .as-voix-envoyer { margin-top: 4px; min-width: 220px; }
+
+/* ---------- Tableau de bord (suivi.js) ---------- */
+.sv { display: grid; gap: 14px; }
+.sv > *, .sv-duo > *, .sv-chiffres > * { min-width: 0; }
+.sv-tete { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.sv-tete p { margin: 0; }
+.sv-tete select { width: auto; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte); font: inherit; }
+body.futur .sv-tete select option { background: #0b1220; color: #e6f1ff; }
+.sv-carte { background: var(--surface); border: 1px solid var(--bord); border-radius: 14px; padding: 14px; }
+.sv-carte h2 { font-size: 16px; margin: 0 0 4px; }
+.sv-carte p.petit { margin: 0 0 10px; }
+.sv-chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.sv-lib { font-size: 13px; color: var(--texte-2); }
+.sv-val { font-size: 24px; font-weight: 750; font-variant-numeric: tabular-nums; margin: 4px 0; }
+.sv-val small { font-size: 13px; font-weight: 500; color: var(--texte-2); }
+.sv-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.sv-graph { position: relative; min-height: 220px; }
+.sv-graph svg { display: block; touch-action: pan-y; }
+.sv-graph text { font-size: 12px; fill: var(--texte-2); }
+.sv-grille { stroke: var(--bord); }
+.sv-trait { stroke: var(--texte-2); stroke-dasharray: 3 3; }
+.sv-ligne { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.sv-point { stroke-width: 2; }
+.sv-creux { fill: #fff; }
+@media (prefers-color-scheme: dark) { .sv-creux { fill: #17211b; } }
+body.futur .sv-creux { fill: #0b1220; }
+.sv-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 6px; }
+.sv-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.sv-bulle { position: absolute; top: 0; left: 0; pointer-events: none; background: #0b1220; color: #e6f1ff; border-radius: 8px; padding: 8px 10px; font-size: 13px; white-space: nowrap; z-index: 2; }
+.sv-defile { overflow-x: auto; }
+.sv-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sv-table th, .sv-table td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--bord); white-space: nowrap; }
+.sv-table th { font-size: 12px; color: var(--texte-2); }
+.sv-table th:first-child, .sv-table td:first-child { text-align: left; }
+/* Tableau de bord : tuiles en dégradé et courbes lissées, couleurs du portail */
+.sv { --sv-cyan: #0b7fa8; --sv-bleu: #2a6fd6; --sv-vert: #16875f; --sv-orange: #b9600c; --sv-violet: #7a45c9; --sv-rose: #c02c5c; --sv-gris: #46566b; }
+@media (prefers-color-scheme: dark) { .sv { --sv-cyan: #38c8ee; --sv-bleu: #5b9bff; --sv-vert: #22c790; --sv-orange: #ffb547; --sv-violet: #b18cff; --sv-rose: #ff7aa2; --sv-gris: #dbe6f5; } }
+body.futur .sv { --sv-cyan: #38e1ff; --sv-bleu: #5b9bff; --sv-vert: #22e3a1; --sv-orange: #ffb547; --sv-violet: #b18cff; --sv-rose: #ff7aa2; --sv-gris: #dbe6f5; }
+.sv-chiffres { display: flex; flex-wrap: wrap; }
+.sv-tuile { flex: 1 1 150px; border-radius: 14px; padding: 12px 14px; color: #fff; box-shadow: var(--ombre); }
+.sv-tuile .sv-lib { color: #fff; font-weight: 600; line-height: 1.25; }
+.sv-tuile .sv-val { font-size: 27px; line-height: 1.15; margin: 6px 0 4px; }
+.sv-tuile .sv-val small { color: #fff; }
+.sv-evo { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sv-det { font-size: 12px; margin-top: 2px; color: rgba(255,255,255,.92); }
+.sv-t-bleu { background: linear-gradient(120deg, #123a8c, #2563c9); }
+.sv-t-cyan { background: linear-gradient(120deg, #0a4c6e, #0b769c); }
+.sv-t-vert { background: linear-gradient(120deg, #0a5a48, #0d7f5a); }
+.sv-t-orange { background: linear-gradient(120deg, #8a3d08, #b45309); }
+.sv-t-violet { background: linear-gradient(120deg, #4a2a9c, #7c42c4); }
+.sv-t-rose { background: linear-gradient(120deg, #8c1d4d, #c02c5c); }
+.sv-t-gris { background: linear-gradient(120deg, #26364d, #47607f); }
+.sv-duo > .sv-courbe:first-child { grid-column: 1 / -1; }
+.sv-tirets { stroke-dasharray: 7 6; stroke-width: 2; }
+.sv-outils { display: flex; gap: 8px; align-items: center; }
+.sv-btn-choix { min-height: 42px; }
+.sv-choix fieldset { border: 0; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 0 14px; min-width: 0; }
+.sv-choix legend { font-weight: 700; padding: 6px 0 2px; }
+.sv-choix label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.sv-choix input { width: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--sv-cyan); }
+.sv-tout { grid-column: 1 / -1; justify-self: start; min-height: 40px; padding: 0 12px; margin-bottom: 4px; border-radius: 10px; border: 1px solid var(--bord); background: transparent; color: var(--sv-cyan); font: inherit; font-size: 14px; font-weight: 650; }
+.sv-choix-pied { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 480px) { .sv-chiffres { gap: 10px; } .sv-tuile { flex-basis: 140px; padding: 11px 12px; } .sv-tuile .sv-val { font-size: 23px; } }

@@ -448,6 +448,7 @@
     filtre: '<path d="M4 5h16l-6 7v6l-4 2v-8z"/>',
     compresseur: '<rect x="3" y="13" width="13" height="7" rx="2"/><rect x="5" y="7" width="4" height="6" rx="1"/><rect x="11" y="9" width="3.5" height="4" rx="1"/><circle cx="19.5" cy="16.5" r="2.5"/><path d="M6 4h2M12 6h1.5"/>',
     eau: '<path d="M12 3c-3.2 4.2-6 7.6-6 11a6 6 0 0 0 12 0c0-3.4-2.8-6.8-6-11z"/><path d="M9 14.5a3 3 0 0 0 3 3"/>',
+    courbes: '<path d="M4 4v16h16"/><path d="M7.5 15l3.5-4.5 3 2.5 5-7"/>',
     agitation: '<path d="M12 3v18M12 12c-4 0-6-2-7-4M12 12c4 0 6 2 7 4M5 21h14"/>',
     stock: '<path d="M3 8l9-5 9 5v10l-9 5-9-5zM3 8l9 5 9-5M12 13v10M7.5 5.5l9 5"/>',
     pompe: '<circle cx="10" cy="13" r="5.5"/><circle cx="10" cy="13" r="1.6"/><path d="M14 8.5h6v4M4.5 21h11M10 18.5V21"/>',
