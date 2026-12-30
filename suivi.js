@@ -163,13 +163,19 @@
         });
       }
       function carte(couleur, titre, valeur, unite, detail, evo) {
-        return el('div', { class: 'sv-tuile sv-t-' + couleur }, [el('div', { class: 'sv-lib' }, [titre]), el('div', { class: 'sv-val' }, [valeur, el('small', {}, [' ' + unite])]), evo ? el('div', { class: 'sv-evo' }, [evo]) : null, el('div', { class: 'sv-det' }, [detail])]);
+        var n = el('div', { class: 'sv-tuile sv-t-' + couleur }, [el('div', { class: 'sv-lib' }, [titre]), el('div', { class: 'sv-val' }, [valeur, el('small', {}, [' ' + unite])]), evo ? el('div', { class: 'sv-evo' }, [evo]) : null, detail ? el('div', { class: 'sv-det' }, [detail]) : null]);
+        n.svNom = titre;
+        return n;
       }
+      /* valeur proposée dans « Choisir », pas affichée au départ */
+      function option(couleur, titre, valeur, unite, detail) { var n = carte(couleur, titre, valeur, unite, detail); n.svOption = true; return n; }
       function graphique(titre, note, rows, series, unite, dec) {
         var boite = el('div', { class: 'sv-graph' });
-        dessins.push(function () { courbe(boite, rows, series, unite, dec, periode, titre); });
-        return el('div', { class: 'sv-carte sv-courbe' }, [el('h2', {}, [titre]), el('p', { class: 'petit' }, [note]),
+        dessins.push(function () { if (boite.isConnected) courbe(boite, rows, series, unite, dec, periode, titre); });
+        var n = el('div', { class: 'sv-carte sv-courbe' }, [el('h2', {}, [titre]), el('p', { class: 'petit' }, [note]),
           series.length > 1 ? el('div', { class: 'sv-leg petit' }, series.map(function (s) { return el('span', {}, [el('i', { style: 'background:' + s.k }), s.n]); })) : null, boite]);
+        n.svNom = titre;
+        return n;
       }
       function contenuEpurateur() {
         var e = D.epurateur[D.epurateur.length - 1] || {}, inc = incorpo(D), i = inc[inc.length - 1] || {}, jours = parJour(D);
@@ -180,7 +186,16 @@
             carte('cyan', 'Biométhane injecté ce mois', fmt(e.injMois), 'Nm³', 'Total : ' + fmt(e.injTotal) + ' Nm³'),
             carte('orange', 'Incorporé, les deux', fmt(i.total, 1), 'T', 'Incorpo 1 : ' + fmt(i.i1, 1) + ' T · Incorpo 2 : ' + fmt(i.i2, 1) + ' T', evolution(inc, 'total')),
             carte('violet', 'Électricité la veille', fmt(e.elecHier), 'kWh', 'Jour du relevé : ' + fmt(e.elecJour) + ' kWh', evolution(terminees(jours), 'elec')),
-            carte('gris', 'Fonctionnement épurateur', fmt(e.heures), 'h', 'Puissance au relevé : ' + fmt(e.puissance, 1) + ' kW')
+            carte('gris', 'Fonctionnement épurateur', fmt(e.heures), 'h', 'Puissance au relevé : ' + fmt(e.puissance, 1) + ' kW'),
+            option('vert', 'CH4 produit, total', fmt(e.ch4Total), 'Nm³'),
+            option('cyan', 'Débit injecté au relevé', fmt(e.debit), 'Nm³/h'),
+            option('cyan', 'Biométhane injecté, total', fmt(e.injTotal), 'Nm³'),
+            option('violet', 'Puissance consommée au relevé', fmt(e.puissance, 1), 'kW'),
+            option('violet', 'Électricité consommée, total', fmt(e.elecTotal), 'kWh'),
+            option('orange', 'Incorpo 1, total', fmt((D.incorporation[D.incorporation.length - 1] || {}).total1), 'T'),
+            option('orange', 'Incorpo 2, total', fmt((D.incorporation[D.incorporation.length - 1] || {}).total2), 'T'),
+            option('orange', 'Incorpo 1, jour du relevé', fmt(i.i1, 1), 'T'),
+            option('orange', 'Incorpo 2, jour du relevé', fmt(i.i2, 1), 'T')
           ],
           courbes: [
             graphique('CH4 produit par jour', 'En Nm³. Point creux : jour du relevé, pas encore terminé.', jours, [{ c: 'ch4', k: 'var(--sv-vert)' }], 'Nm³', 0),
@@ -200,7 +215,14 @@
             carte('vert', 'Biogaz consommé la veille', fmt(e.biogazHier), 'm³', 'Jour du relevé : ' + fmt(e.biogazJour) + ' m³', evolution(terminees(jours), 'biogaz')),
             carte('orange', 'Incorporé le jour du relevé', fmt(i.t, 1), 'T', 'Total : ' + fmt(i.cumul) + ' T', evolution(inc, 't')),
             carte('violet', 'Électricité la veille', fmt(e.elecHier), 'kWh', 'Jour du relevé : ' + fmt(e.elecJour) + ' kWh', evolution(terminees(jours), 'elec')),
-            carte('gris', 'Fonctionnement cogénération', fmt(e.heures), 'h', 'Énergie totale : ' + fmt(e.energieTotal) + ' kWh')
+            carte('gris', 'Fonctionnement cogénération', fmt(e.heures), 'h', 'Énergie totale : ' + fmt(e.energieTotal) + ' kWh'),
+            option('bleu', 'Puissance au relevé', fmt(e.puissance), 'kW', 'Maximum : ' + fmt(P_MAX) + ' kW'),
+            option('cyan', 'Énergie produite, total', fmt(e.energieTotal), 'kWh'),
+            option('vert', 'Débit de biogaz au relevé', fmt(e.debit, 1), 'm³/h'),
+            option('vert', 'Biogaz consommé, total', fmt(e.biogazTotal), 'm³'),
+            option('violet', 'Puissance consommée au relevé', fmt(e.elecActuel, 1), 'kW'),
+            option('violet', 'Électricité consommée, total', fmt(e.elecTotal), 'kWh'),
+            option('orange', 'Incorporé, total', fmt(i.cumul), 'T')
           ],
           courbes: [
             graphique('Production réelle et théorique', 'En kWh. Théorique : ' + fmt(P_MAX) + ' kW en continu, soit ' + fmt(P_MAX * 24) + ' kWh par jour. Point creux : jour du relevé, compté jusqu’à l’heure du relevé.', prod, [{ c: 'reel', n: 'Réelle', k: 'var(--sv-cyan)' }, { c: 'theo', n: 'Théorique', tirets: true, k: 'var(--sv-orange)' }], 'kWh', 0),
@@ -215,24 +237,58 @@
               el('tbody', {}, prod.slice(-31).reverse().map(function (r) { return el('tr', {}, [jma(r.date) + (r.partiel ? ' (au relevé)' : ''), fmt(r.reel), fmt(r.theo), fmt(r.taux, 1), fmt(r.manque)].map(function (t) { return el('td', {}, [t]); })); }))])])])
         };
       }
+      /* « Choisir » : ce que chacun affiche, gardé sur son appareil. Seuls les écarts avec le réglage de départ sont notés. */
+      var CLE_CHOIX = 'suivi_choix_' + ctx.site.id, ouvert = false;
+      function choix() { var c = PM.Prefs.get(CLE_CHOIX, {}); return c && typeof c === 'object' ? c : {}; }
+      function visible(groupe, nom, optionnel) { var v = choix()[groupe + ':' + nom]; return v === undefined ? !optionnel : !!v; }
+      function reglerVisible(groupe, nom, optionnel, oui) { var c = Object.assign({}, choix()), k = groupe + ':' + nom; if (oui === !optionnel) delete c[k]; else c[k] = oui; PM.Prefs.set(CLE_CHOIX, c); }
+      function panneau(groupes, change) {
+        return el('div', { class: 'sv-carte sv-choix' }, [
+          el('h2', {}, ['Choisir ce qui est affiché']),
+          el('p', { class: 'petit' }, ['Ton choix reste sur cet appareil. Il ne change rien pour les collègues ni dans le Drive.'])
+        ].concat(groupes.map(function (g) {
+          return el('fieldset', {}, [el('legend', {}, [g.titre])].concat(g.liste.map(function (o) {
+            var c = el('input', { type: 'checkbox' }); c.checked = visible(g.id, o.nom, o.option);
+            c.addEventListener('change', function () { reglerVisible(g.id, o.nom, o.option, c.checked); change(); });
+            return el('label', {}, [c, el('span', {}, [o.nom])]);
+          })));
+        }), [el('div', { class: 'sv-choix-pied' }, [
+          el('button', { class: 'btn-second', type: 'button', onclick: function () { PM.Prefs.set(CLE_CHOIX, {}); afficher(); } }, ['Affichage de départ']),
+          el('button', { class: 'btn-second', type: 'button', onclick: function () { ouvert = false; afficher(); } }, ['Terminé'])])]));
+      }
       function afficher() {
         var y = window.scrollY, h = D.heures[D.heures.length - 1], p = D.heures[D.heures.length - 2];
         vue.innerHTML = ''; dessins = [];
         var C = D.cogeneration ? contenuCogen() : contenuEpurateur();
         var sel = el('select', { 'aria-label': 'Période des courbes', onchange: function () { periode = +sel.value; PM.Prefs.set('suivi_periode', periode); dessiner(); } },
           [[14, '14 jours'], [31, '31 jours'], [92, '3 mois'], [366, '1 an']].map(function (o) { return el('option', { value: o[0], selected: o[0] === periode ? 'selected' : null }, [o[1]]); }));
+        var lignes = machines(D), corps = el('div', { class: 'sv' });
+        function nommer(n) { return { nom: n.svNom, option: !!n.svOption }; }
+        var groupes = [{ id: 'chiffre', titre: 'Chiffres', liste: C.chiffres.map(nommer) }, { id: 'courbe', titre: 'Courbes', liste: C.courbes.map(nommer) },
+          { id: 'tableau', titre: 'Tableaux', liste: (C.detail ? [{ nom: 'Production par jour' }] : []).concat([{ nom: 'Heures machine' }]) },
+          { id: 'machine', titre: 'Machines du tableau des heures', liste: lignes.map(function (m) { return { nom: m.nom }; }) }];
+        var btn = el('button', { class: 'btn-second sv-btn-choix', type: 'button', 'aria-expanded': ouvert ? 'true' : 'false', onclick: function () { ouvert = !ouvert; afficher(); } }, [ouvert ? 'Fermer' : 'Choisir']);
         vue.appendChild(el('div', { class: 'sv' }, [
-          el('div', { class: 'sv-tete' }, [el('p', {}, C.phrase), sel]),
-          el('div', { class: 'sv-chiffres' }, C.chiffres),
-          el('div', { class: 'sv-duo' }, C.courbes),
-          C.detail || null,
-          el('div', { class: 'sv-carte' }, [el('h2', {}, ['Heures machine']),
+          el('div', { class: 'sv-tete' }, [el('p', {}, C.phrase), el('div', { class: 'sv-outils' }, [sel, btn])]),
+          ouvert ? panneau(groupes, remplir) : null, corps]));
+        remplir(); window.scrollTo(0, y);
+        function remplir() {
+        function garder(groupe, liste) { return liste.filter(function (n) { return visible(groupe, n.svNom, n.svOption); }); }
+        var tuiles = garder('chiffre', C.chiffres), courbes = garder('courbe', C.courbes), ms_ = lignes.filter(function (m) { return visible('machine', m.nom); });
+        corps.innerHTML = '';
+        [
+          tuiles.length ? el('div', { class: 'sv-chiffres' }, tuiles) : null,
+          courbes.length ? el('div', { class: 'sv-duo' }, courbes) : null,
+          C.detail && visible('tableau', 'Production par jour') ? C.detail : null,
+          !ms_.length || !visible('tableau', 'Heures machine') ? null : el('div', { class: 'sv-carte' }, [el('h2', {}, ['Heures machine']),
             el('p', { class: 'petit' }, ['Relevé du ' + jma(h && h.date) + ', comparé à celui du ' + jma(p && p.date) + '. Dernière colonne : depuis la dernière intervention notée dans « Suivi des pompes ».']),
             el('div', { class: 'sv-defile' }, [el('table', { class: 'sv-table' }, [
               el('thead', {}, [el('tr', {}, ['Machine', 'Compteur (h)', 'Faites (h)', 'Par jour (h)', 'Depuis interv. (h)'].map(function (t) { return el('th', {}, [t]); }))]),
-              el('tbody', {}, machines(D).map(function (r) { return el('tr', {}, [r.nom, fmt(r.compteur, D.cogeneration ? 0 : 2), fmt(r.faites), fmt(r.parJour, 1), fmt(r.depuis)].map(function (t) { return el('td', {}, [t]); })); }))])])])
-        ]));
-        dessiner(); window.scrollTo(0, y);
+              el('tbody', {}, ms_.map(function (r) { return el('tr', {}, [r.nom, fmt(r.compteur, D.cogeneration ? 0 : 2), fmt(r.faites), fmt(r.parJour, 1), fmt(r.depuis)].map(function (t) { return el('td', {}, [t]); })); }))])])])
+        ].forEach(function (n) { if (n) corps.appendChild(n); });
+        if (!corps.firstChild) corps.appendChild(el('div', { class: 'vide-msg' }, ['Rien n’est coché. Appuie sur « Choisir » pour afficher des valeurs.']));
+        dessiner();
+        }
       }
       function dessiner() { dessins.forEach(function (f) { f(); }); }
       var minuterie, largeur = window.innerWidth;
