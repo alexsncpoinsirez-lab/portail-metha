@@ -83,6 +83,18 @@
     function quand(r) { return Date.parse(r.date + 'T' + (/^\d\d:\d\d$/.test(r.heure || '') ? r.heure : '00:00') + ':00Z'); }
     return l.map(function (r, i) { var a = l[i - 1], d = a ? (quand(r) - quand(a)) / JOUR : 0; return { date: r.date, h: d >= .25 ? (lire(r) - lire(a)) / d : null }; });
   }
+  /* moyenne des 7 derniers jours du calendrier (4 valeurs au moins) */
+  function avecMoyenne(rows, c) {
+    return rows.map(function (r) { var v = rows.filter(function (a) { var j = (ms(r.date) - ms(a.date)) / JOUR; return j >= 0 && j < 7 && !nul(a[c]); });
+      return Object.assign({}, r, { moy: v.length < 4 ? null : v.reduce(function (t, a) { return t + a[c]; }, 0) / v.length }); });
+  }
+  /* rapport entre deux quantités par jour ; sur 7 jours : somme / somme, pour lisser le retard du gaz sur l'incorporation */
+  function rapport(hauts, h, bas, b, sept) {
+    var j = {}; bas.forEach(function (r) { j[r.date] = r[b]; });
+    var l = terminees(hauts).filter(function (r) { return !nul(r[h]) && j[r.date] > 0; });
+    return l.map(function (r) { var v = l.filter(function (a) { var d = (ms(r.date) - ms(a.date)) / JOUR; return d >= 0 && d < (sept ? 7 : 1); }), x = 0, y = 0;
+      v.forEach(function (a) { x += a[h]; y += j[a.date]; }); return { date: r.date, v: x / y }; });
+  }
   function terminees(rows) { return rows.filter(function (r) { return !r.partiel; }); }
   /* courbe lissée qui passe par tous les points sans jamais les dépasser (cubique monotone) */
   function lisse(P) {
@@ -103,16 +115,18 @@
     rows = rows.filter(function (r) { return ms(r.date) > fin - periode * JOUR; });
     var W = boite.clientWidth || 320, H = 220, vals = [];
     rows.forEach(function (r) { series.forEach(function (s) { if (!nul(r[s.c])) vals.push(r[s.c]); }); });
-    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), marge = series[0].serre ? Math.max((hi - lo) * .25, 1) : Math.max((hi - lo) * .25, hi * .05, 1);
-    lo = Math.max(0, lo - marge); hi += marge;
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), marge = series[0].serre ? Math.max((hi - lo) * .25, 1) : Math.max((hi - lo) * .25, hi * .05);
+    if (!(marge > 0)) marge = 1;
+    var zoom = series[0].serre || series[0].zoom; // sinon l'échelle part de zéro
+    lo = zoom ? Math.max(0, lo - marge) : Math.min(0, lo); hi += marge;
     var brut = (hi - lo) / 4, p10 = Math.pow(10, Math.floor(Math.log(brut) / Math.LN10)), m = brut / p10, pas = (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p10;
     lo = Math.floor(lo / pas) * pas; hi = Math.ceil(hi / pas) * pas;
     var s0 = svg('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': libelle }, boite);
-    var g = String(fmt(hi)).length * 7 + 12, haut = 12, bas = H - 28;
+    var g = Math.max(String(fmt(hi)).length, pas < .01 ? 5 : pas < .1 ? 4 : pas < 1 ? 3 : 0) * 7 + 12, haut = 12, bas = H - 28;
     function y(v) { return bas - (v - lo) / (hi - lo) * (bas - haut); }
     for (var v = lo; v <= hi + pas / 2; v += pas) {
       svg('line', { x1: g, x2: W, y1: y(v), y2: y(v), class: 'sv-grille' }, s0);
-      svg('text', { x: g - 8, y: y(v) + 4, 'text-anchor': 'end' }, s0).textContent = fmt(v, pas < 1 ? 1 : 0);
+      svg('text', { x: g - 8, y: y(v) + 4, 'text-anchor': 'end' }, s0).textContent = fmt(v, pas < .1 ? (pas < .01 ? 3 : 2) : pas < 1 ? 1 : 0);
     }
     var t0 = ms(rows[0].date), t1 = ms(rows[rows.length - 1].date);
     if (t0 === t1) { t0 -= JOUR; t1 += JOUR; }
@@ -185,6 +199,12 @@
         n.svNom = titre;
         return n;
       }
+      /* une valeur par journée terminée + moyenne sur 7 jours dès qu'elle existe */
+      function quotidienne(titre, note, rows, c, k, unite, dec, zoom, plus) {
+        var l = avecMoyenne(terminees(rows), c), s = [{ c: c, n: 'Par jour', k: 'var(--sv-' + k + ')', zoom: zoom }].concat(plus || []);
+        if (l.some(function (r) { return !nul(r.moy); })) s.push({ c: 'moy', n: 'Moyenne 7 jours', k: 'var(--sv-gris)', tirets: true });
+        return graphique(titre, note + ' Journées terminées seulement.', l, s, unite, dec);
+      }
       /* courbe proposée dans « Choisir », pas affichée au départ */
       function courbeOption(titre, note, rows, c, k, unite, dec, serre) { var n = graphique(titre, note, rows, [{ c: c, k: 'var(--sv-' + k + ')', serre: serre }], unite, dec); n.svOption = true; return n; }
       function courbesMachines() {
@@ -212,9 +232,11 @@
             option('orange', 'Incorpo 2, jour du relevé', fmt(i.i2, 1), 'T')
           ],
           courbes: [
-            graphique('CH4 produit par jour', 'En Nm³. Point creux : jour du relevé, pas encore terminé.', jours, [{ c: 'ch4', k: 'var(--sv-vert)' }], 'Nm³', 0),
-            graphique('Quantité incorporée par jour', 'En tonnes. Point creux : jour du relevé, pas encore terminé.', inc, [{ c: 'i1', n: 'Incorpo 1', k: 'var(--sv-cyan)' }, { c: 'i2', n: 'Incorpo 2', k: 'var(--sv-vert)' }, { c: 'total', n: 'Les deux', k: 'var(--sv-orange)' }], 'T', 1),
-            graphique('Électricité consommée par jour', 'En kWh, page Épurateur. Point creux : jour du relevé, pas encore terminé.', jours, [{ c: 'elec', k: 'var(--sv-violet)' }], 'kWh', 0),
+            quotidienne('CH4 produit par jour', 'En Nm³.', jours, 'ch4', 'vert', 'Nm³', 0),
+            graphique('Quantité incorporée par jour', 'En tonnes. Journées terminées seulement.', terminees(inc), [{ c: 'i1', n: 'Incorpo 1', k: 'var(--sv-cyan)' }, { c: 'i2', n: 'Incorpo 2', k: 'var(--sv-vert)' }, { c: 'total', n: 'Les deux', k: 'var(--sv-orange)' }], 'T', 1),
+            quotidienne('Électricité consommée par jour', 'En kWh, page Épurateur.', jours, 'elec', 'violet', 'kWh', 0),
+            graphique('CH4 par tonne incorporée', 'En Nm³ par tonne, sur les 7 derniers jours (moins au début). Échelle resserrée.', rapport(jours, 'ch4', inc, 'total', true), [{ c: 'v', k: 'var(--sv-orange)', zoom: true }], 'Nm³/T', 0),
+            graphique('Électricité par Nm³ de CH4', 'En kWh par Nm³, par journée terminée. Plus c’est bas, mieux c’est. Échelle resserrée.', rapport(jours, 'elec', jours, 'ch4'), [{ c: 'v', k: 'var(--sv-bleu)', zoom: true }], 'kWh/Nm³', 3),
             courbeOption('Débit injecté', 'Valeur lue au moment du relevé.', rel, 'debit', 'cyan', 'Nm³/h', 0),
             courbeOption('Biométhane injecté dans le mois', 'Cumul du mois en cours, à chaque relevé. Repart de zéro chaque mois.', rel, 'injMois', 'cyan', 'Nm³', 0),
             courbeOption('Biométhane injecté, total', 'Compteur total, à chaque relevé.', rel, 'injTotal', 'cyan', 'Nm³', 0, true),
@@ -248,12 +270,14 @@
             option('orange', 'Incorporé, total', fmt(i.cumul), 'T')
           ],
           courbes: [
-            graphique('Production réelle et théorique', 'En kWh. Théorique : ' + fmt(P_MAX) + ' kW en continu, soit ' + fmt(P_MAX * 24) + ' kWh par jour. Point creux : jour du relevé, compté jusqu’à l’heure du relevé.', prod, [{ c: 'reel', n: 'Réelle', k: 'var(--sv-cyan)' }, { c: 'theo', n: 'Théorique', tirets: true, k: 'var(--sv-orange)' }], 'kWh', 0),
-            graphique('Taux de production par jour', 'En % du théorique. 100 % : pleine puissance toute la journée.', prod, [{ c: 'taux', k: 'var(--sv-bleu)' }], '%', 1),
-            graphique('Biogaz consommé par jour', 'En m³. Point creux : jour du relevé, pas encore terminé.', jours, [{ c: 'biogaz', k: 'var(--sv-vert)' }], 'm³', 0),
-            graphique('Quantité incorporée par jour', 'En tonnes. Point creux : jour du relevé, pas encore terminé.', inc, [{ c: 't', k: 'var(--sv-orange)' }], 'T', 1),
-            graphique('Électricité consommée par jour', 'En kWh, page Cogénération. Point creux : jour du relevé, pas encore terminé.', jours, [{ c: 'elec', k: 'var(--sv-violet)' }], 'kWh', 0),
-            courbeOption('Production manquante par jour', 'En kWh : théorique moins réel.', prod, 'manque', 'rose', 'kWh', 0),
+            quotidienne('Production réelle et théorique', 'En kWh. Théorique : ' + fmt(P_MAX) + ' kW en continu, soit ' + fmt(P_MAX * 24) + ' kWh par jour.', prod, 'reel', 'cyan', 'kWh', 0, false, [{ c: 'theo', n: 'Théorique', tirets: true, k: 'var(--sv-orange)' }]),
+            quotidienne('Taux de production par jour', 'En % du théorique. 100 % : pleine puissance toute la journée. Échelle resserrée.', prod, 'taux', 'bleu', '%', 1, true),
+            quotidienne('Biogaz consommé par jour', 'En m³.', jours, 'biogaz', 'vert', 'm³', 0),
+            quotidienne('Quantité incorporée par jour', 'En tonnes.', inc, 't', 'orange', 'T', 1),
+            quotidienne('Électricité consommée par jour', 'En kWh, page Cogénération.', jours, 'elec', 'violet', 'kWh', 0),
+            graphique('Énergie par m³ de biogaz', 'En kWh par m³, par journée terminée. Dépend du moteur et de la qualité du gaz. Échelle resserrée.', rapport(jours, 'energie', jours, 'biogaz'), [{ c: 'v', k: 'var(--sv-vert)', zoom: true }], 'kWh/m³', 2),
+            graphique('Énergie par tonne incorporée', 'En kWh par tonne, sur les 7 derniers jours (moins au début). Échelle resserrée.', rapport(jours, 'energie', inc, 't', true), [{ c: 'v', k: 'var(--sv-orange)', zoom: true }], 'kWh/T', 0),
+            courbeOption('Production manquante par jour', 'En kWh : théorique moins réel. Journées terminées seulement.', terminees(prod), 'manque', 'rose', 'kWh', 0),
             courbeOption('Puissance produite', 'Valeur lue au moment du relevé.', rel, 'puissance', 'bleu', 'kW', 0),
             courbeOption('Énergie produite, total', 'Compteur total, à chaque relevé.', rel, 'energieTotal', 'cyan', 'kWh', 0, true),
             courbeOption('Débit de biogaz', 'Valeur lue au moment du relevé.', rel, 'debit', 'vert', 'm³/h', 1),

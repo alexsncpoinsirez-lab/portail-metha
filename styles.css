@@ -1636,9 +1636,9 @@ body.futur .sv-creux { fill: #0b1220; }
 .sv-table th { font-size: 12px; color: var(--texte-2); }
 .sv-table th:first-child, .sv-table td:first-child { text-align: left; }
 /* Tableau de bord : tuiles en dégradé et courbes lissées, couleurs du portail */
-.sv { --sv-cyan: #0b7fa8; --sv-bleu: #2a6fd6; --sv-vert: #16875f; --sv-orange: #b9600c; --sv-violet: #7a45c9; --sv-rose: #c02c5c; }
-@media (prefers-color-scheme: dark) { .sv { --sv-cyan: #38c8ee; --sv-bleu: #5b9bff; --sv-vert: #22c790; --sv-orange: #ffb547; --sv-violet: #b18cff; --sv-rose: #ff7aa2; } }
-body.futur .sv { --sv-cyan: #38e1ff; --sv-bleu: #5b9bff; --sv-vert: #22e3a1; --sv-orange: #ffb547; --sv-violet: #b18cff; --sv-rose: #ff7aa2; }
+.sv { --sv-cyan: #0b7fa8; --sv-bleu: #2a6fd6; --sv-vert: #16875f; --sv-orange: #b9600c; --sv-violet: #7a45c9; --sv-rose: #c02c5c; --sv-gris: #46566b; }
+@media (prefers-color-scheme: dark) { .sv { --sv-cyan: #38c8ee; --sv-bleu: #5b9bff; --sv-vert: #22c790; --sv-orange: #ffb547; --sv-violet: #b18cff; --sv-rose: #ff7aa2; --sv-gris: #dbe6f5; } }
+body.futur .sv { --sv-cyan: #38e1ff; --sv-bleu: #5b9bff; --sv-vert: #22e3a1; --sv-orange: #ffb547; --sv-violet: #b18cff; --sv-rose: #ff7aa2; --sv-gris: #dbe6f5; }
 .sv-chiffres { display: flex; flex-wrap: wrap; }
 .sv-tuile { flex: 1 1 150px; border-radius: 14px; padding: 12px 14px; color: #fff; box-shadow: var(--ombre); }
 .sv-tuile .sv-lib { color: #fff; font-weight: 600; line-height: 1.25; }
