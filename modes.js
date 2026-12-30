@@ -1,17 +1,15 @@
 /* =====================================================================
-   MODES OPÉRATOIRES — vidéos d'entretien, avec les étapes cliquables.
-   Pour ajouter un mode opératoire : déposer la vidéo (.mp4) et son image (.jpg)
-   dans le dossier « videos », puis copier un bloc de la liste MODES ci-dessous.
-   etapes : [seconde dans la vidéo, titre, détail]
+   MODES OPÉRATOIRES — un dossier par site, une carte par mode opératoire.
+   Pour en ajouter un :
+   1. déposer la vidéo (.mp4) et son image (.jpg) dans le dossier « videos » ;
+   2. la décrire dans VIDEOS (etapes : [seconde dans la vidéo, titre, détail]) ;
+   3. ajouter une ligne { id, titre, video, machine, note } dans le dossier du ou des sites (DOSSIERS).
    ===================================================================== */
 (function () {
   window.MODULES = window.MODULES || {};
 
-  var MODES = [
-    {
-      id: 'bauer-1',
-      machine: 'Séparateur Bauer — Méta 1 (S655) et Méta 2 (S855)',
-      titre: 'Cas 1 : nettoyage courant',
+  var VIDEOS = {
+    'bauer-1': {
       resume: 'La vis sans fin reste en place. On sort la grille, on la nettoie, on la remet.',
       duree: '2\u00a0min\u00a029', video: 'videos/bauer-cas-1.mp4', image: 'videos/bauer-cas-1.jpg',
       etapes: [
@@ -37,10 +35,7 @@
         [134.5, "15. Régler les vis de raclage", "Séparateur en marche : visser jusqu’au contact, revenir de 30°, bloquer."]
       ]
     },
-    {
-      id: 'bauer-2',
-      machine: 'Séparateur Bauer — Méta 1 (S655) et Méta 2 (S855)',
-      titre: 'Cas 2 : la grille est dure à déplacer',
+    'bauer-2': {
       resume: 'On démonte la vis, on nettoie les rails, on contrôle la plaque d’usure et la bague téflon.',
       duree: '2\u00a0min\u00a044', video: 'videos/bauer-cas-2.mp4', image: 'videos/bauer-cas-2.jpg',
       etapes: [
@@ -67,11 +62,31 @@
         [149.6, "18. Régler les vis de raclage", "Séparateur en marche : visser jusqu’au contact, revenir de 30°, bloquer."]
       ]
     }
+  };
+
+  // id = même id que le site dans config.js (nom et couleur repris de là)
+  var DOSSIERS = [
+    { id: 'rotte', modes: [
+      { id: 'separateur-cas-1', titre: 'Nettoyage séparateur cas 1', video: 'bauer-1', machine: 'Séparateur Bauer S655', sans: /Méta 2/ },
+      { id: 'separateur-cas-2', titre: 'Nettoyage séparateur cas 2', video: 'bauer-2', machine: 'Séparateur Bauer S655' }
+    ] },
+    { id: 'arraincourt', modes: [
+      { id: 'separateur-cas-1', titre: 'Nettoyage séparateur cas 1', video: 'bauer-1', machine: 'Séparateur Bauer S855',
+        note: 'Sur cette machine : 2 grilles et 2 conduits d’écoulement. Sortir la petite grille d’abord, la grande ensuite. Au remontage, la grande en premier.' },
+      { id: 'separateur-cas-2', titre: 'Nettoyage séparateur cas 2', video: 'bauer-2', machine: 'Séparateur Bauer S855',
+        note: 'Sur cette machine : 2 grilles, 6 rails à gratter (3 au fond, 3 dans la rallonge) et 2 conduits d’écoulement.' }
+    ] }
   ];
 
   var CSS = '' +
     '.mo-consigne{background:var(--alerte-fond);border-left:5px solid var(--alerte);border-radius:10px;padding:10px 14px;margin:0 0 16px;font-size:15px}' +
-    '.mo-grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;align-items:start}' +
+    '.mo-liste{display:grid;gap:12px}' +
+    '.mo-fiche{display:flex;align-items:center;gap:14px;width:100%;min-height:76px;padding:14px 16px;text-align:left;background:var(--surface);color:var(--texte);border:1px solid var(--bord);border-left:5px solid var(--n);border-radius:var(--rayon);box-shadow:var(--ombre)}' +
+    '.mo-fiche:active{transform:scale(.985)}.mo-fiche svg{flex:0 0 auto;color:var(--n)}' +
+    'body:not(.futur) .mo-fiche{border-left-color:var(--c)}body:not(.futur) .mo-fiche svg{color:var(--c)}' +
+    '.mo-fiche b{flex:1;font-size:18px;line-height:1.25}' +
+    '.mo-note{background:var(--surface-2);border-radius:10px;padding:10px 12px}' +
+    '.mo-carte{max-width:820px;margin:0 auto}' +
     '.mo-carte{background:var(--surface);color:var(--texte);border:1px solid var(--bord);border-radius:var(--rayon);overflow:hidden;box-shadow:var(--ombre)}' +
     '.mo-carte video{display:block;width:100%;aspect-ratio:16/9;background:#000}' +
     '.mo-corps{padding:12px 14px 14px}' +
@@ -88,21 +103,22 @@
   function mmss(s) { s = Math.floor(s); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   function noeud(tag, cls, txt) { var n = document.createElement(tag); if (cls) n.className = cls; if (txt) n.textContent = txt; return n; }
 
-  function carte(m) {
+  function carte(o) {
+    var m = VIDEOS[o.video];
+    var etapes = m.etapes.filter(function (e) { return !(o.sans && o.sans.test(e[1])); }); // sans : étapes d'un autre site, à ne pas lister
     var c = noeud('article', 'mo-carte');
     var v = noeud('video'); v.controls = true; v.preload = 'none'; v.poster = m.image; v.src = m.video;
-    v.setAttribute('playsinline', ''); v.setAttribute('aria-label', m.titre);
+    v.setAttribute('playsinline', ''); v.setAttribute('aria-label', o.titre);
     v.addEventListener('error', function () { PM.toast(navigator.onLine === false ? 'Pas de réseau : la vidéo a besoin d’internet' : 'La vidéo n’a pas pu être lue'); });
-    // une seule vidéo à la fois
-    v.addEventListener('play', function () { Array.prototype.forEach.call(document.querySelectorAll('.mo-carte video'), function (x) { if (x !== v) x.pause(); }); });
     c.appendChild(v);
 
     var b = noeud('div', 'mo-corps');
-    b.appendChild(noeud('div', 'mo-machine', m.machine));
-    b.appendChild(noeud('h2', '', m.titre));
+    b.appendChild(noeud('div', 'mo-machine', o.machine));
+    b.appendChild(noeud('h2', '', o.titre));
     b.appendChild(noeud('p', '', m.resume + ' (' + m.duree + ')'));
-    var d = noeud('details'); d.appendChild(noeud('summary', '', 'Voir les étapes'));
-    var boutons = m.etapes.map(function (e) {
+    if (o.note) b.appendChild(noeud('p', 'mo-note', o.note));
+    var d = noeud('details'); d.open = true; d.appendChild(noeud('summary', '', 'Étapes (toucher pour y aller)'));
+    var boutons = etapes.map(function (e) {
       var l = noeud('button', 'mo-etape'); l.type = 'button';
       l.appendChild(noeud('span', 't', mmss(e[0])));
       var x = noeud('span'); x.appendChild(noeud('b', '', e[1])); x.appendChild(noeud('small', '', e[2])); l.appendChild(x);
@@ -115,18 +131,66 @@
       d.appendChild(l); return l;
     });
     v.addEventListener('timeupdate', function () {
-      var k = -1; m.etapes.forEach(function (e, i) { if (v.currentTime >= e[0] - .05) k = i; });
+      var k = -1; etapes.forEach(function (e, i) { if (v.currentTime >= e[0] - .05) k = i; });
       boutons.forEach(function (l, i) { l.classList.toggle('actif', i === k); });
     });
     b.appendChild(d); c.appendChild(b);
     return c;
   }
 
+  function trouver(liste, id) { return liste.filter(function (x) { return x.id === id; })[0]; }
+
+  // Titre du haut + bouton retour vers l'écran précédent (accueil <- dossiers <- liste <- vidéo)
+  function haut(titre, sous, retour) {
+    PM.$('#titre').textContent = titre; PM.$('#sousTitre').textContent = sous;
+    PM.$('#btnRetour').onclick = function () { location.hash = retour; };
+    document.title = titre + ' · Portail Métha';
+  }
+
   window.MODULES.modes = {
-    afficher: function (vue) {
+    afficher: function (vue, ctx) {
       if (!document.getElementById('mo-css')) { var st = noeud('style'); st.id = 'mo-css'; st.textContent = CSS; document.head.appendChild(st); }
+      var base = '#outil/' + ctx.outil.id, p = ctx.params || [];
+      function infos(d) { return trouver(window.PORTAIL_CONFIG.sites, d.id) || { nom: d.id, couleur: '#0f6b6b', neon: '#3fe0d0' }; }
+      var dossier = trouver(DOSSIERS, p[0]);
+
+      // 1. Les dossiers (un par site)
+      if (!dossier) {
+        var g = noeud('div', 'sites');
+        DOSSIERS.forEach(function (d, i) {
+          var s = infos(d), b = noeud('button', 'carte-site'); b.type = 'button';
+          b.setAttribute('style', '--c:' + s.couleur + ';--n:' + (s.neon || s.couleur) + ';--i:' + i);
+          b.appendChild(PM.icone('dossier', 34));
+          b.appendChild(noeud('div', 'nom', s.nom));
+          b.appendChild(noeud('div', 'info', d.modes.length + ' mode' + (d.modes.length > 1 ? 's opératoires' : ' opératoire')));
+          b.onclick = function () { location.hash = base + '/' + d.id; };
+          g.appendChild(b);
+        });
+        vue.appendChild(g);
+        return;
+      }
+
+      var site = infos(dossier), mode = trouver(dossier.modes, p[1]);
+
+      // 2. Les cartes du dossier : le titre seulement
+      if (!mode) {
+        haut(site.nom, 'Modes opératoires', base);
+        var l = noeud('div', 'mo-liste');
+        dossier.modes.forEach(function (m) {
+          var b = noeud('button', 'mo-fiche'); b.type = 'button';
+          b.setAttribute('style', '--c:' + site.couleur + ';--n:' + (site.neon || site.couleur));
+          b.appendChild(PM.icone('modes', 28)); b.appendChild(noeud('b', '', m.titre)); b.appendChild(PM.icone('fleche', 20));
+          b.onclick = function () { location.hash = base + '/' + dossier.id + '/' + m.id; };
+          l.appendChild(b);
+        });
+        vue.appendChild(l);
+        return;
+      }
+
+      // 3. La vidéo et ses étapes
+      haut(mode.titre, site.nom, base + '/' + dossier.id);
       vue.appendChild(noeud('div', 'mo-consigne', 'Avant toute intervention : interrupteur général et pompe coupés et cadenassés, détecteur de gaz porté.'));
-      var g = noeud('div', 'mo-grille'); MODES.forEach(function (m) { g.appendChild(carte(m)); }); vue.appendChild(g);
+      vue.appendChild(carte(mode));
     }
   };
 })();
